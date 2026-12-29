@@ -130,6 +130,13 @@ try {
   await page.getByRole('radio', { name: 'Escuro' }).tap()
   assert.equal(await theme(), 'dark')
   await shot('9-escuro-definicoes')
+  // Tocar dentro mantém as definições abertas; tocar fora fecha-as
+  const box = await page.locator('dialog').boundingBox()
+  await page.touchscreen.tap(box.x + 4, box.y + 4)
+  await page.waitForTimeout(200)
+  assert.equal(await page.locator('dialog').count(), 1)
+  await page.touchscreen.tap(box.x + box.width / 2, box.y / 2)
+  await page.locator('dialog').waitFor({ state: 'detached' })
   await page.reload()
   assert.equal(await theme(), 'dark')
   await shot('9-escuro-dia')
