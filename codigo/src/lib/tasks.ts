@@ -1,0 +1,132 @@
+import { addDays, isDay, isWeekend, startOfWeek, type Day } from './days'
+
+/** 0 = manhã (09-13), 1 = tarde (14-18). */
+export type Half = 0 | 1
+export interface Slot { day: Day; half: Half }
+
+export interface Task {
+  id: string
+  title: string
+  notes: string
+  /** Até quando tem de estar feita. */
+  deadline: Day | null
+  /** Quando começa; null enquanto está por planear. */
+  start: Slot | null
+  /** Duração em meios dias. */
+  halves: number
+  done: boolean
+  /** As apagadas ficam marcadas, para a sincronização não as trazer de volta. */
+  deleted: boolean
+  createdAt: number
+  updatedAt: number
+}
+
+export type Draft = Pick<Task, 'title' | 'notes' | 'deadline' | 'start' | 'halves'>
+
+export const HALF_NAMES = ['Manhã', 'Tarde'] as const
+export const HALF_HOURS = ['09-13', '14-18'] as const
+export const MAX_HALVES = 60
+
+export function durationLabel(halves: number): string {
+  if (halves === 1) return 'Meio dia'
+  const days = Math.floor(halves / 2)
+  return `${days} ${days === 1 ? 'dia' : 'dias'}${halves % 2 ? ' e meio' : ''}`
+}
+
+/**
+ * Meios dias que a tarefa ocupa, seguidos. Salta os fins de semana,
+ * exceto aquele em que a própria tarefa foi marcada para começar.
+ */
+export function slotsOf(task: Pick<Task, 'start' | 'halves'>): Slot[] {
+  if (!task.start) return []
+  const { day: first, half: firstHalf } = task.start
+  const slots: Slot[] = []
+  let day = first
+  let half = firstHalf
+  while (slots.length < task.halves) {
+    const chosenWeekend = isWeekend(first) && startOfWeek(day) === startOfWeek(first)
+    if (!isWeekend(day) || chosenWeekend) slots.push({ day, half })
+    if (half === 0) half = 1
+    else {
+      half = 0
+      day = addDays(day, 1)
+    }
+  }
+  return slots
+}
+
+export const endOf = (task: Pick<Task, 'start' | 'halves'>): Slot | null =>
+  slotsOf(task).at(-1) ?? null
+
+export function endsAfterDeadline(task: Pick<Task, 'start' | 'halves' | 'deadline'>): boolean {
+  const end = endOf(task)
+  return !!end && !!task.deadline && end.day > task.deadline
+}
+
+export function isOverdue(task: Task, now: Day): boolean {
+  if (task.done || task.deleted) return false
+  const end = endOf(task)
+  return end ? end.day < now : !!task.deadline && task.deadline < now
+}
+
+const byDeadline = (a: Task, b: Task) =>
+  (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt - b.createdAt
+
+export interface Entry { task: Task; part: number }
+
+/** O que está escrito num meio dia: primeiro o que falta fazer. */
+export function entriesAt(tasks: Task[], slot: Slot): Entry[] {
+  const entries: Entry[] = []
+  for (const task of tasks) {
+    if (task.deleted) continue
+    const index = slotsOf(task).findIndex((s) => s.day === slot.day && s.half === slot.half)
+    if (index >= 0) entries.push({ task, part: index + 1 })
+  }
+  return entries.sort((a, b) => Number(a.task.done) - Number(b.task.done) || byDeadline(a.task, b.task))
+}
+
+export const overdue = (tasks: Task[], now: Day) => tasks.filter((t) => isOverdue(t, now)).sort(byDeadline)
+
+export const unplanned = (tasks: Task[]) =>
+  tasks.filter((t) => !t.deleted && !t.done && !t.start).sort(byDeadline)
+
+export const unplannedDone = (tasks: Task[]) =>
+  tasks.filter((t) => !t.deleted && t.done && !t.start).sort((a, b) => b.updatedAt - a.updatedAt)
+
+export function createTask(draft: Draft, now = Date.now()): Task {
+  return { ...draft, id: crypto.randomUUID(), done: false, deleted: false, createdAt: now, updatedAt: now }
+}
+
+/** Cada alteração fica sempre mais recente do que a anterior, mesmo com o relógio atrasado. */
+export function changeTask(task: Task, changes: Partial<Task>, now = Date.now()): Task {
+  return { ...task, ...changes, updatedAt: Math.max(now, task.updatedAt + 1) }
+}
+
+/** Junta duas listas tarefa a tarefa: fica a alteração mais recente. */
+export function mergeTasks(current: Task[], incoming: Task[]): { tasks: Task[]; changed: Task[] } {
+  const byId = new Map(current.map((t) => [t.id, t]))
+  const changed = new Map<string, Task>()
+  for (const task of incoming) {
+    const existing = byId.get(task.id)
+    if (existing && existing.updatedAt >= task.updatedAt) continue
+    byId.set(task.id, task)
+    changed.set(task.id, task)
+  }
+  return { tasks: [...byId.values()], changed: [...changed.values()] }
+}
+
+export function isTask(value: unknown): value is Task {
+  if (typeof value !== 'object' || value === null) return false
+  const t = value as Record<string, unknown>
+  const start = t.start as Record<string, unknown> | null
+  return (
+    typeof t.id === 'string' && t.id !== '' &&
+    typeof t.title === 'string' && typeof t.notes === 'string' &&
+    (t.deadline === null || isDay(t.deadline)) &&
+    (start === null ||
+      (typeof start === 'object' && isDay(start.day) && (start.half === 0 || start.half === 1))) &&
+    Number.isInteger(t.halves) && (t.halves as number) >= 1 && (t.halves as number) <= MAX_HALVES &&
+    typeof t.done === 'boolean' && typeof t.deleted === 'boolean' &&
+    Number.isFinite(t.createdAt) && Number.isFinite(t.updatedAt)
+  )
+}

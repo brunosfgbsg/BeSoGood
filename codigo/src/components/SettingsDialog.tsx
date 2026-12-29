@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { exportTasks, parse } from '../lib/backup'
+import { mergeTasks, type Task } from '../lib/tasks'
+import { installLatest, VERSION } from '../lib/updates'
+import { Dialog } from './Dialog'
+
+interface Props {
+  tasks: Task[]
+  save: (tasks: Task[]) => Promise<boolean>
+  notify: (text: string) => void
+  onClose: () => void
+}
+
+export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const update = async () => {
+    setBusy(true)
+    setStatus('A procurar…')
+    try {
+      const published = await installLatest(() => setStatus('A instalar. A app vai reiniciar.'))
+      setStatus(
+        published === VERSION
+          ? 'Já tens a versão mais recente.'
+          : `A ${published} ainda está a ser publicada. Tenta daqui a uns minutos.`,
+      )
+    } catch {
+      setStatus('Não foi possível atualizar. Confirma se tens internet e tenta outra vez.')
+    }
+    setBusy(false)
+  }
+
+  const importFile = async (file: File) => {
+    try {
+      const { changed } = mergeTasks(tasks, parse(await file.text()))
+      if (changed.length > 0 && !(await save(changed))) return
+      notify(
+        changed.length === 0 ? 'A cópia não tinha nada de novo'
+          : changed.length === 1 ? '1 tarefa importada' : `${changed.length} tarefas importadas`,
+      )
+    } catch (error) {
+      notify((error as Error).message)
+    }
+    onClose()
+  }
+
+  return (
+    <Dialog title="Definições" onClose={onClose}>
+      <section className="group">
+        <h3>Atualizações</h3>
+        <p>Estás a usar a versão {VERSION}.</p>
+        <button className="primary" disabled={busy} onClick={() => void update()}>Procurar atualizações</button>
+        <p className="hint" role="status">{status}</p>
+      </section>
+
+      <section className="group">
+        <h3>Cópia de segurança</h3>
+        <p>
+          Por agora, as tarefas só existem neste dispositivo. Guarda uma cópia de vez em quando, ou usa-a para as
+          passar para outro dispositivo.
+        </p>
+        <div className="buttons">
+          <button className="secondary" onClick={() => void exportTasks(tasks)}>Exportar cópia</button>
+          <label className="secondary">
+            Importar cópia
+            <input type="file" accept=".json,application/json"
+              onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+          </label>
+        </div>
+        <p className="hint">
+          O ficheiro não está encriptado: quem o abrir consegue ler as tarefas. Importar junta as tarefas da cópia às
+          que já cá estão, sem apagar nada.
+        </p>
+      </section>
+
+      {/* Os créditos são iguais em todas as apps do Bruno e ficam sempre em inglês. */}
+      <footer className="credits" lang="en">
+        BeSoGood {VERSION} · Designed and Developed by Bruno S. Gonçalves
+      </footer>
+    </Dialog>
+  )
+}
