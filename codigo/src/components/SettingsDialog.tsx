@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { exportTasks, parse } from '../lib/backup'
 import { mergeTasks, type Task } from '../lib/tasks'
+import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { installLatest, VERSION } from '../lib/updates'
 import { Dialog } from './Dialog'
+
+const THEMES: [ThemeChoice, string][] = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
 
 interface Props {
   tasks: Task[]
@@ -12,6 +15,7 @@ interface Props {
 }
 
 export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
+  const [theme, setTheme] = useState(themeChoice)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -47,6 +51,23 @@ export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
 
   return (
     <Dialog title="Definições" onClose={onClose}>
+      <section className="group">
+        <h3 id="theme">Aspeto</h3>
+        <div className="segments" role="radiogroup" aria-labelledby="theme">
+          {THEMES.map(([value, label]) => (
+            <label key={value}>
+              <input type="radio" name="theme" checked={theme === value}
+                onChange={() => {
+                  setTheme(value)
+                  chooseTheme(value)
+                }} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        {theme === 'auto' && <p className="hint">Segue o modo claro ou escuro deste dispositivo.</p>}
+      </section>
+
       <section className="group">
         <h3>Atualizações</h3>
         <p>Estás a usar a versão {VERSION}.</p>

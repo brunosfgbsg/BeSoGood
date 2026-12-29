@@ -10,6 +10,13 @@
     <meta name="apple-mobile-web-app-title" content="BeSoGood" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <script>
+      try {
+        var tema = localStorage.getItem('besogood-tema')
+        var escuro = tema === 'dark' || (tema !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = escuro ? 'dark' : 'light'
+      } catch (e) {}
+    </script>
     <title>BeSoGood</title>
   </head>
   <body>

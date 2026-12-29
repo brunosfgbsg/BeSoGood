@@ -6,7 +6,10 @@ import '@fontsource/barlow-condensed/600.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { startTheme } from './lib/theme'
 import './styles.css'
+
+startTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
