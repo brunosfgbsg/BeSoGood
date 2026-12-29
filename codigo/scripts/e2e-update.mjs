@@ -37,8 +37,10 @@ try {
   await look()
   await page.getByText('Já tens a versão mais recente.').waitFor()
 
-  // Pelo botão das definições
+  // Ao voltar à app, a versão nova instala-se por trás, com esta página aberta desde a primeira vez
   publish('0.0.2')
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.waitForTimeout(2000)
   await look()
   await page.locator('dialog').waitFor({ state: 'detached' })
   await settings()
@@ -50,13 +52,20 @@ try {
   await page.getByText('Não foi possível atualizar.').waitFor()
   await context.setOffline(false)
 
+  // Só pelo botão das definições
+  publish('0.0.4')
+  await look()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  await settings()
+  await page.getByText('Estás a usar a versão v0.0.4.').waitFor()
+
   // Pelo aviso, ao abrir a app
-  publish('0.0.3')
+  publish('0.0.5')
   await page.reload()
   await page.getByRole('button', { name: 'Atualizar' }).click()
   await page.waitForEvent('load')
   await settings()
-  await page.getByText('Estás a usar a versão v0.0.3.').waitFor()
+  await page.getByText('Estás a usar a versão v0.0.5.').waitFor()
   assert.equal(await page.locator('.day .task').count(), 1, 'as tarefas sobrevivem à atualização')
   console.log('Atualizações certas')
 } finally {

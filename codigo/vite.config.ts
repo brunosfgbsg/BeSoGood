@@ -24,7 +24,9 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false, // o registo é feito em src/lib/updates.ts
       includeAssets: ['apple-touch-icon.png', 'favicon.svg'],
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      // clientsClaim: a página da primeira abertura fica logo ligada à versão instalada. Sem isto,
+      // a versão seguinte ativava-se sozinha por trás e a página continuava na antiga.
+      workbox: { clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         name: 'BeSoGood',
         short_name: 'BeSoGood',

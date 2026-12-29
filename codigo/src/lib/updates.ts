@@ -8,6 +8,33 @@ const registration: Promise<ServiceWorkerRegistration | null> =
     ? navigator.serviceWorker.register(`${base}sw.js`, { updateViaCache: 'none' }).catch(() => null)
     : Promise.resolve(null)
 
+// Uma versão nova já ficou ativa por trás desta página, que ainda corre a antiga: falta só reiniciar.
+let replaced = false
+void registration.then((reg) => {
+  reg?.addEventListener('updatefound', () => {
+    const worker = reg.installing
+    // Sem versão ativa, é a primeira instalação e não uma atualização.
+    if (!worker || !reg.active) return
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'activated') replaced = true
+    })
+  })
+})
+
+const RESTARTED = 'besogood-reiniciou-para'
+
+/** Reinicia para a versão publicada, mas só uma vez por versão, para nunca ficar a reiniciar sem sair do sítio. */
+function restartOnce(published: string): boolean {
+  try {
+    if (sessionStorage.getItem(RESTARTED) === published) return false
+    sessionStorage.setItem(RESTARTED, published)
+  } catch {
+    return false
+  }
+  location.reload()
+  return true
+}
+
 /** Chama `onReady` quando uma versão nova já está descarregada e pronta a entrar. */
 export function watchForUpdates(onReady: () => void) {
   void registration.then((reg) => {
@@ -65,7 +92,11 @@ export async function installLatest(onInstall: () => void = () => {}): Promise<s
     if (!reg.waiting) throw error
   }
   const worker = reg.installing ?? reg.waiting
-  if (!worker) return published
+  if (!worker) {
+    if (replaced) location.reload()
+    else if (published === VERSION || !restartOnce(published)) return published
+    return new Promise(() => {})
+  }
   onInstall()
   await reached(worker, ['installed', 'activating', 'activated'], 60_000)
   worker.postMessage({ type: 'SKIP_WAITING' })
