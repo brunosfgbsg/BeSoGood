@@ -1,25 +1,23 @@
-import { useRef } from 'react'
 import {
-  addDays, dayNumber, isWeekend, longDate, monthYear, startOfWeek, weekdayName, weekdayShort, type Day,
+  addDays, dayNumber, isWeekend, longDate, startOfWeek, weekdayName, weekdayShort, type Day,
 } from '../lib/days'
 import { entriesAt, HALF_HOURS, HALF_NAMES, overdue, type Half, type Slot, type Task } from '../lib/tasks'
-import { Next, Plus, Previous, Settings } from './icons'
+import { useSwipe } from '../lib/useSwipe'
+import { Next, Plus, Previous } from './icons'
 import { TaskRow, type TaskActions } from './TaskRow'
+import { TopBar, type TopBarProps } from './TopBar'
 
-interface Props extends TaskActions {
+interface Props extends TaskActions, TopBarProps {
   tasks: Task[]
-  day: Day
   now: Day
-  onDay: (day: Day) => void
   onAdd: (start: Slot) => void
   onToday: (task: Task) => void
-  /** A sincronização precisa de atenção nas definições. */
-  attention: boolean
-  onSettings: () => void
 }
 
-export function DayPage({ tasks, day, now, onDay, onAdd, onToday, attention, onSettings, ...actions }: Props) {
-  const touch = useRef<{ x: number; y: number } | null>(null)
+export function DayPage({
+  tasks, day, now, onDay, onAdd, onToday, onView, attention, onSettings, ...actions
+}: Props) {
+  const bar = { onView, attention, onSettings }
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const late = day === now ? overdue(tasks, now) : []
 
@@ -27,34 +25,10 @@ export function DayPage({ tasks, day, now, onDay, onAdd, onToday, attention, onS
     <section
       className="page day"
       aria-label={longDate(day)}
-      onTouchStart={(e) => {
-        touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null
-      }}
-      onTouchEnd={(e) => {
-        if (!touch.current) return
-        const dx = e.changedTouches[0].clientX - touch.current.x
-        const dy = e.changedTouches[0].clientY - touch.current.y
-        touch.current = null
-        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 2) onDay(addDays(day, dx < 0 ? 1 : -1))
-      }}
+      {...useSwipe((direction) => onDay(addDays(day, direction)))}
     >
       <header>
-        <div className="bar">
-          <label className="month">
-            {monthYear(day)}
-            <input
-              type="date"
-              aria-label="Ir para o dia"
-              value={day}
-              onClick={(e) => e.currentTarget.showPicker?.()}
-              onChange={(e) => e.target.value && onDay(e.target.value)}
-            />
-          </label>
-          <button className="icon" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
-            data-attention={attention || undefined} onClick={onSettings}>
-            <Settings />
-          </button>
-        </div>
+        <TopBar view="day" day={day} onDay={onDay} {...bar} />
         <div className="date">
           <span className="number" data-weekend={isWeekend(day) || undefined}>{dayNumber(day)}</span>
           <h1>

@@ -21,7 +21,7 @@ const publish = (version) => {
 
 publish('0.0.1')
 await preview({ base: '/BeSoGood/', build: { outDir: site }, preview: { port: 4180 } })
-const browser = await chromium.launch({ executablePath: process.env.CHROME })
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
 const context = await browser.newContext()
 const page = await context.newPage()
 page.setDefaultTimeout(12000)

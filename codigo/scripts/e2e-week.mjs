@@ -1,0 +1,112 @@
+// Vista da semana e arrastar, com rato e com o dedo. Uso: npm run build && node scripts/e2e-week.mjs [pasta das imagens]
+import assert from 'node:assert/strict'
+import { chromium, devices } from 'playwright-core'
+import { preview } from 'vite'
+
+const shots = process.argv[2]
+await preview({ preview: { port: 4182 } })
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
+const errors = []
+
+const task = (title, start, halves = 1, extra = {}) => ({
+  id: title, title, notes: '', deadline: null, start, halves, done: false, deleted: false, createdAt: 1, updatedAt: 1, ...extra,
+})
+const at = (day, half) => ({ day: `2026-12-${day}`, half })
+const backup = JSON.stringify({ format: 'besogood', version: 1, tasks: [
+  task('Preparar a reunião com o cliente', at(28, 0), 1, { done: true }),
+  task('Rever o relatório anual', at(28, 1), 4, { deadline: '2026-12-30' }),
+  task('Ligar ao contabilista', at(29, 0)),
+  task('Orçamento da obra', at(31, 0), 2, { deadline: '2026-12-31' }),
+  task('Renovar o seguro', null, 1, { deadline: '2027-01-15' }),
+  task('Arrumar fotografias', null, 2),
+] })
+
+async function open(options, name) {
+  const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', ...options })
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
+  await page.clock.setFixedTime(new Date('2026-12-29T10:00:00Z'))
+  await page.goto('http://localhost:4182/BeSoGood/')
+  await page.getByRole('button', { name: 'Definições' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  await page.getByText('6 tarefas importadas').waitFor()
+  await page.getByRole('button', { name: 'Semana', exact: true }).filter({ visible: true }).click()
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  assert.ok(wide <= 0, `${name}: sai ${wide}px do ecrã`)
+  if (shots) await page.screenshot({ path: `${shots}/w-${name}.png` })
+  return { context, page }
+}
+const cell = (page, day, half) => page.locator(`[data-drop="${day.length > 2 ? day : `2026-12-${day}`}-${half}"]`)
+const block = (page, where, title) => where.locator('.block', { hasText: title })
+const center = async (locator) => {
+  const b = await locator.boundingBox()
+  return [b.x + b.width / 2, b.y + b.height / 2]
+}
+
+try {
+  // Mac, com o rato
+  const { page } = await open({ viewport: { width: 1440, height: 900 } }, 'mac')
+  await cell(page, '29', 0).getByText('2 tarefas').waitFor()
+  // «Tarde» está mesmo ao lado das tardes
+  const [, label] = await center(page.locator('.hours span').last())
+  const box = await cell(page, '30', 1).boundingBox()
+  assert.ok(label > box.y && label < box.y + box.height, 'as horas alinham com as metades')
+  const drag = async (from, to) => {
+    await page.mouse.move(...await center(from))
+    await page.mouse.down()
+    await page.mouse.move(...await center(to), { steps: 6 })
+    await page.mouse.up()
+  }
+  await drag(block(page, cell(page, '29', 0), 'Ligar'), cell(page, '30', 1))
+  await block(page, cell(page, '30', 1), 'Ligar').waitFor()
+  await page.getByText('Passou para quarta-feira, 30 de dezembro, tarde').waitFor()
+  assert.equal(await page.locator('dialog').count(), 0, 'arrastar não abre a tarefa')
+  await page.getByRole('button', { name: 'Anular' }).click()
+  await block(page, cell(page, '29', 0), 'Ligar').waitFor()
+
+  // Da lista para um dia, e de volta
+  await drag(page.locator('.tray .block', { hasText: 'Renovar' }), cell(page, '30', 1))
+  await block(page, cell(page, '30', 1), 'Renovar').waitFor()
+  await drag(block(page, cell(page, '30', 1), 'Renovar'), page.locator('.tray h2'))
+  await page.locator('.tray .block', { hasText: 'Renovar' }).waitFor()
+
+  // Tocar continua a abrir; tocar num meio dia vazio escreve lá
+  await block(page, cell(page, '29', 0), 'Ligar').click()
+  await page.getByText('Editar tarefa').waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  await cell(page, '2027-01-01', 1).locator('.fill').click()
+  assert.equal(await page.getByLabel('Dia em que a faço').inputValue(), '2027-01-01')
+  assert.ok(await page.getByRole('radio', { name: /Tarde/ }).isChecked())
+  await page.getByRole('button', { name: 'Fechar' }).click()
+
+  // Reabre na semana, e os dias abrem a página do dia
+  await page.reload()
+  await page.getByRole('button', { name: 'Semana seguinte' }).click()
+  await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
+  await page.getByRole('button', { name: 'Abrir Quinta-feira, 31 de dezembro' }).click()
+  await page.locator('.day h1', { hasText: 'Quinta-feira' }).waitFor()
+
+  // iPad, com o dedo
+  const pad = await open({ viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }, 'ipad')
+  const cdp = await pad.context.newCDPSession(pad.page)
+  const finger = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point[0], y: point[1] }] : [] })
+  const from = await center(block(pad.page, cell(pad.page, '29', 0), 'Ligar'))
+  const to = await center(cell(pad.page, '30', 1))
+  await finger('touchStart', from)
+  await pad.page.waitForTimeout(450)
+  for (let i = 1; i <= 6; i++) await finger('touchMove', from.map((v, k) => v + ((to[k] - v) * i) / 6))
+  if (shots) await pad.page.screenshot({ path: `${shots}/w-ipad-arrastar.png` })
+  await finger('touchEnd')
+  await block(pad.page, cell(pad.page, '30', 1), 'Ligar').waitFor()
+  await pad.page.getByText('Esta semana', { exact: true }).waitFor()
+
+  await open({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }, 'ipad-ao-alto')
+  const { defaultBrowserType: _, ...iphone } = devices['iPhone 13']
+  await open(iphone, 'iphone')
+  assert.deepEqual(errors, [])
+  console.log('Semana certa')
+} finally {
+  await browser.close()
+}
+process.exit(0)

@@ -4,7 +4,7 @@ import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
   changeTask, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
-  slotsOf, type Draft, type Half,
+  slotsOf, startFor, type Draft, type Half,
 } from '../src/lib/tasks'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
@@ -83,4 +83,13 @@ test('a cópia volta igual e recusa ficheiros estragados', () => {
 
 test('a versão sobe à direita e passa ao número seguinte depois do 9', () => {
   expect(['0.1.0', '0.1.9', '0.9.9', '1.0.0'].map(nextVersion)).toEqual(['0.1.1', '0.2.0', '1.0.0', '1.0.1'])
+})
+
+test('arrastar uma parte da tarefa leva o resto atrás', () => {
+  expect(startFor(1, 1, at('2026-12-30', 1))).toEqual(at('2026-12-30', 1))
+  expect(startFor(3, 2, at('2026-12-31', 0))).toEqual(at('2026-12-30', 1))
+  // A segunda parte à segunda-feira: começa na sexta à tarde
+  expect(startFor(2, 2, at('2027-01-11', 0))).toEqual(at('2027-01-08', 1))
+  // Largada num fim de semana, a tarefa fica mesmo lá
+  expect(startFor(2, 2, at('2027-01-09', 1))).toEqual(at('2027-01-09', 0))
 })

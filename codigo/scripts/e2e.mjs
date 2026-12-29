@@ -7,7 +7,7 @@ import { preview } from 'vite'
 const shots = process.argv[2]
 const server = await preview({ base: '/BeSoGood/', preview: { port: 4179 } })
 const url = 'http://localhost:4179/BeSoGood/'
-const browser = await chromium.launch({ executablePath: process.env.CHROME })
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
 const phone = devices['iPhone 13']
 const context = await browser.newContext({
   ...phone, defaultBrowserType: undefined, locale: 'pt-PT', timezoneId: 'Europe/Lisbon', acceptDownloads: true,

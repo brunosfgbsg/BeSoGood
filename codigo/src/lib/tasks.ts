@@ -58,6 +58,20 @@ export function slotsOf(task: Pick<Task, 'start' | 'halves'>): Slot[] {
 export const endOf = (task: Pick<Task, 'start' | 'halves'>): Slot | null =>
   slotsOf(task).at(-1) ?? null
 
+/** Onde a tarefa tem de começar para a parte `part` ficar em `target`. */
+export function startFor(halves: number, part: number, target: Slot): Slot {
+  let start = target
+  // Dois meios dias por dia, e folga para os fins de semana que se saltam.
+  for (let i = 0; i < part * 3 + 6; i++) {
+    const landed = slotsOf({ start, halves })[part - 1]
+    // Largada num dia útil, não puxa o início para dentro do fim de semana.
+    const allowed = isWeekend(target.day) || !isWeekend(start.day)
+    if (allowed && landed.day === target.day && landed.half === target.half) return start
+    start = start.half === 1 ? { day: start.day, half: 0 } : { day: addDays(start.day, -1), half: 1 }
+  }
+  return target
+}
+
 export function endsAfterDeadline(task: Pick<Task, 'start' | 'halves' | 'deadline'>): boolean {
   const end = endOf(task)
   return !!end && !!task.deadline && end.day > task.deadline

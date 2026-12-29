@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DayPage } from './components/DayPage'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog } from './components/TaskDialog'
+import type { View } from './components/TopBar'
 import { UnplannedPage } from './components/UnplannedPage'
-import { today, type Day } from './lib/days'
-import { changeTask, createTask, unplanned, type Draft, type Slot, type Task } from './lib/tasks'
+import { WeekPage } from './components/WeekPage'
+import { longDate, today, type Day } from './lib/days'
+import { changeTask, createTask, HALF_NAMES, unplanned, type Draft, type Slot, type Task } from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
 import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
@@ -26,10 +28,30 @@ function useToday(): Day {
   return now
 }
 
+const VIEW = 'besogood-vista'
+
+/** A app reabre na semana se foi assim que ficou; de resto, abre no dia. */
+function savedView(): View {
+  try {
+    return localStorage.getItem(VIEW) === 'week' ? 'week' : 'day'
+  } catch {
+    return 'day'
+  }
+}
+
 export function App() {
   const now = useToday()
   const [day, setDay] = useState(now)
-  const [view, setView] = useState<'day' | 'unplanned'>('day')
+  const [view, setView] = useState<View>(savedView)
+  const show = (next: View) => {
+    setView(next)
+    scrollTo(0, 0)
+    try {
+      localStorage.setItem(VIEW, next)
+    } catch {
+      // Sem armazenamento, a app abre no dia.
+    }
+  }
   const [editing, setEditing] = useState<Editing | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -98,28 +120,49 @@ export function App() {
     onToggle: (task: Task) => void change(task, { done: !task.done }),
   }
 
+  const bar = {
+    day,
+    onDay: setDay,
+    onView: show,
+    attention: !!sync.error && sync.error.reason !== 'offline',
+    onSettings: () => setSettingsOpen(true),
+  }
+
   return (
     <div className="cover" data-view={view}>
       <main className="book">
         <DayPage
           {...actions}
           tasks={tasks}
-          day={day}
+          {...bar}
           now={now}
-          onDay={setDay}
           onAdd={(start) => setEditing({ start })}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
-          attention={!!sync.error && sync.error.reason !== 'offline'}
-          onSettings={() => setSettingsOpen(true)}
         />
         <UnplannedPage {...actions} tasks={tasks} now={now} onAdd={() => setEditing({ start: null })} />
+        {view === 'week' && (
+          <WeekPage
+            {...bar}
+            tasks={tasks}
+            now={now}
+            onOpen={actions.onOpen}
+            onAdd={(start) => setEditing({ start })}
+            onMove={(task, start) =>
+              void change(task, { start }, start
+                ? `Passou para ${longDate(start.day).toLowerCase()}, ${HALF_NAMES[start.half].toLowerCase()}`
+                : 'Passou para «Por planear»')}
+          />
+        )}
       </main>
 
       <nav className="tabs" aria-label="Páginas">
-        <button aria-current={view === 'day' ? 'page' : undefined} onClick={() => setView('day')}>
+        <button aria-current={view === 'day' ? 'page' : undefined} onClick={() => show('day')}>
           Dia
         </button>
-        <button aria-current={view === 'unplanned' ? 'page' : undefined} onClick={() => setView('unplanned')}>
+        <button aria-current={view === 'week' ? 'page' : undefined} onClick={() => show('week')}>
+          Semana
+        </button>
+        <button aria-current={view === 'unplanned' ? 'page' : undefined} onClick={() => show('unplanned')}>
           Por planear
           {unplanned(tasks).length > 0 && <span className="count">{unplanned(tasks).length}</span>}
         </button>

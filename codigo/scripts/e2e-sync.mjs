@@ -7,7 +7,7 @@ import { FakeGitHub } from '../tests/fake-github.mjs'
 const shots = process.argv[2]
 await preview({ preview: { port: 4181 } })
 const github = new FakeGitHub({ repo: 'brunosfgbsg/BeSoGood-cofre', tokens: { github_pat_a: 'write', github_pat_b: 'write' } })
-const browser = await chromium.launch({ executablePath: process.env.CHROME })
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
 const errors = []
 
 async function open(options) {
