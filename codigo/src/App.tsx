@@ -6,6 +6,7 @@ import { UnplannedPage } from './components/UnplannedPage'
 import { today, type Day } from './lib/days'
 import { changeTask, createTask, unplanned, type Draft, type Slot, type Task } from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
+import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
 
 interface Toast { text: string; undo?: () => void }
@@ -33,7 +34,13 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const notify = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
-  const { tasks, save } = useTasks(notify)
+  const { tasks, save: store, read } = useTasks(notify)
+  const sync = useSync(read, store)
+  const save = async (changed: Task[]) => {
+    const saved = await store(changed)
+    if (saved) sync.changed()
+    return saved
+  }
   const [updateReady, setUpdateReady] = useState(false)
   useEffect(() => watchForUpdates(() => setUpdateReady(true)), [])
 
@@ -102,6 +109,7 @@ export function App() {
           onDay={setDay}
           onAdd={(start) => setEditing({ start })}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
+          attention={!!sync.error && sync.error.reason !== 'offline'}
           onSettings={() => setSettingsOpen(true)}
         />
         <UnplannedPage {...actions} tasks={tasks} now={now} onAdd={() => setEditing({ start: null })} />
@@ -152,7 +160,7 @@ export function App() {
         />
       )}
       {settingsOpen && (
-        <SettingsDialog tasks={tasks} save={save} notify={notify} onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog sync={sync} tasks={tasks} save={save} notify={notify} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   )

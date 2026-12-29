@@ -4,7 +4,7 @@ Agenda com tarefas, online e offline, para iPhone, iPad e Mac.
 
 - Cada dia tem duas metades: manhã (09-13) e tarde (14-18).
 - Cada tarefa tem o dia em que se faz, a duração em meios dias e uma data limite.
-- As tarefas ficam guardadas só no dispositivo. Este repositório é público e nunca contém tarefas, chaves nem passwords.
+- As tarefas ficam no dispositivo e, com a sincronização ligada, num repositório **privado** à parte, encriptadas com uma password. Este repositório é público e nunca contém tarefas, chaves nem passwords.
 
 ## Desenvolvimento
 
@@ -17,6 +17,7 @@ npm run dev      # app em modo de desenvolvimento
 npm test         # regras das tarefas, dos dias, das cópias e das versões
 npm run build
 CHROME=/caminho/do/chrome node scripts/e2e.mjs          # percorre a app sem internet
+CHROME=/caminho/do/chrome node scripts/e2e-sync.mjs     # dois dispositivos com um GitHub a fingir
 CHROME=/caminho/do/chrome node scripts/e2e-update.mjs   # atualiza de uma versão para a seguinte
 ```
 

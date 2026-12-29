@@ -13,10 +13,12 @@ interface Props extends TaskActions {
   onDay: (day: Day) => void
   onAdd: (start: Slot) => void
   onToday: (task: Task) => void
+  /** A sincronização precisa de atenção nas definições. */
+  attention: boolean
   onSettings: () => void
 }
 
-export function DayPage({ tasks, day, now, onDay, onAdd, onToday, onSettings, ...actions }: Props) {
+export function DayPage({ tasks, day, now, onDay, onAdd, onToday, attention, onSettings, ...actions }: Props) {
   const touch = useRef<{ x: number; y: number } | null>(null)
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const late = day === now ? overdue(tasks, now) : []
@@ -48,7 +50,10 @@ export function DayPage({ tasks, day, now, onDay, onAdd, onToday, onSettings, ..
               onChange={(e) => e.target.value && onDay(e.target.value)}
             />
           </label>
-          <button className="icon" aria-label="Definições" onClick={onSettings}><Settings /></button>
+          <button className="icon" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
+            data-attention={attention || undefined} onClick={onSettings}>
+            <Settings />
+          </button>
         </div>
         <div className="date">
           <span className="number" data-weekend={isWeekend(day) || undefined}>{dayNumber(day)}</span>

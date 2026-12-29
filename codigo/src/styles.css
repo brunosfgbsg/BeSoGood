@@ -162,6 +162,15 @@ textarea { resize: vertical; display: block; }
 .group h3 { font-size: 1.1rem; font-weight: 600; }
 .group .buttons > * { flex: 1; }
 .group .hint:empty { display: none; }
+.icon { position: relative; }
+.icon[data-attention]::after { content: ''; position: absolute; top: .45rem; right: .4rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--red); border: 2px solid var(--paper); box-sizing: content-box; }
+.group ol { padding-left: 1.3rem; display: grid; gap: .5rem; }
+.group a { color: inherit; font-weight: 600; text-underline-offset: .2em; }
+.group form { gap: .8rem; }
+.check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.check input { width: 1.25rem; height: 1.25rem; accent-color: var(--ink); }
+.problem { padding: .6rem .8rem; border-radius: .5rem; background: var(--late-bg); color: var(--late-ink); }
+.quiet { justify-self: start; }
 .credits { text-wrap: balance; padding-top: 1rem; border-top: 1px solid var(--rule); text-align: center; font-size: .875rem; color: var(--soft); }
 .hint { color: var(--soft); font-size: .95rem; }
 

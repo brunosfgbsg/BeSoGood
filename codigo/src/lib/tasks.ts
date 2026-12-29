@@ -102,13 +102,30 @@ export function changeTask(task: Task, changes: Partial<Task>, now = Date.now())
   return { ...task, ...changes, updatedAt: Math.max(now, task.updatedAt + 1) }
 }
 
+/** O conteúdo de uma tarefa como texto, sempre pela mesma ordem. */
+const content = (task: Task) =>
+  JSON.stringify(task, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : value)
+
+/** Em caso de empate decide o conteúdo, para todos os dispositivos escolherem a mesma versão. */
+export const isNewer = (task: Task, existing: Task): boolean =>
+  task.updatedAt !== existing.updatedAt ? task.updatedAt > existing.updatedAt : content(task) > content(existing)
+
+export function sameTasks(a: Task[], b: Task[]): boolean {
+  if (a.length !== b.length) return false
+  const byId = new Map(b.map((task) => [task.id, content(task)]))
+  return a.every((task) => byId.get(task.id) === content(task))
+}
+
 /** Junta duas listas tarefa a tarefa: fica a alteração mais recente. */
 export function mergeTasks(current: Task[], incoming: Task[]): { tasks: Task[]; changed: Task[] } {
   const byId = new Map(current.map((t) => [t.id, t]))
   const changed = new Map<string, Task>()
   for (const task of incoming) {
     const existing = byId.get(task.id)
-    if (existing && existing.updatedAt >= task.updatedAt) continue
+    if (existing && !isNewer(task, existing)) continue
     byId.set(task.id, task)
     changed.set(task.id, task)
   }

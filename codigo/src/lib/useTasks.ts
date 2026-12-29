@@ -43,5 +43,8 @@ export function useTasks(onError: (message: string) => void) {
     return true
   }, [])
 
-  return { tasks, save }
+  /** As tarefas como estão guardadas, incluindo o que mudou noutro separador. */
+  const read = useCallback(async () => mergeTasks(current.current, await loadTasks()).tasks, [])
+
+  return { tasks, save, read }
 }

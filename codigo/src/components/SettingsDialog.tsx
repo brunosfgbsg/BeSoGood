@@ -3,20 +3,24 @@ import { exportTasks, parse } from '../lib/backup'
 import { mergeTasks, type Task } from '../lib/tasks'
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { installLatest, VERSION } from '../lib/updates'
+import type { Sync } from '../lib/useSync'
 import { Dialog } from './Dialog'
+import { SyncSettings } from './SyncSettings'
 
 const THEMES: [ThemeChoice, string][] = [['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]
 
 interface Props {
+  sync: Sync
   tasks: Task[]
   save: (tasks: Task[]) => Promise<boolean>
   notify: (text: string) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
+export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
   const [theme, setTheme] = useState(themeChoice)
   const [status, setStatus] = useState('')
+  const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const update = async () => {
@@ -50,7 +54,7 @@ export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
   }
 
   return (
-    <Dialog title="Definições" onClose={onClose} closeOnOutside>
+    <Dialog title="Definições" onClose={onClose} closeOnOutside={!writing}>
       <section className="group">
         <h3 id="theme">Aspeto</h3>
         <div className="segments" role="radiogroup" aria-labelledby="theme">
@@ -68,6 +72,8 @@ export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
         {theme === 'auto' && <p className="hint">Segue o modo claro ou escuro deste dispositivo.</p>}
       </section>
 
+      <SyncSettings sync={sync} onWriting={setWriting} />
+
       <section className="group">
         <h3>Atualizações</h3>
         <p>Estás a usar a versão {VERSION}.</p>
@@ -78,8 +84,9 @@ export function SettingsDialog({ tasks, save, notify, onClose }: Props) {
       <section className="group">
         <h3>Cópia de segurança</h3>
         <p>
-          Por agora, as tarefas só existem neste dispositivo. Guarda uma cópia de vez em quando, ou usa-a para as
-          passar para outro dispositivo.
+          {sync.repo
+            ? 'Um ficheiro com todas as tarefas, para guardares onde quiseres.'
+            : 'Sem sincronização, as tarefas só existem neste dispositivo. Guarda uma cópia de vez em quando.'}
         </p>
         <div className="buttons">
           <button className="secondary" onClick={() => void exportTasks(tasks)}>Exportar cópia</button>
