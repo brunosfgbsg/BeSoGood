@@ -66,8 +66,8 @@ try {
     await check('definicoes')
     await page.getByRole('button', { name: 'Fechar' }).click()
     await check('dia')
-    await tab('Por planear').click()
-    await check('por-planear')
+    await tab('Tarefas').click()
+    await check('tarefas')
     await tab('Semana').click()
     await check('semana')
     const sunday = await page.locator('.wday').last().boundingBox()
@@ -79,13 +79,13 @@ try {
     // Desdobrar com a app aberta
     await fold(OPEN, COLUMN)
     await check('aberto-semana')
-    assert.equal(await tab('Por planear').isVisible(), false)
+    assert.equal(await tab('Tarefas').isVisible(), false)
     await tab('Dia').click()
     await check('aberto-dia')
     // Aberto e ao alto, os indicadores ficam em cima, à direita: o cabeçalho partilha essa faixa
     await fold(TALL, { top: 82, right: 0, bottom: 34, left: 0 })
     assert.equal(await page.evaluate(() => document.documentElement.dataset.side), undefined)
-    for (const name of ['Dia', 'Semana', 'Por planear']) {
+    for (const name of ['Dia', 'Semana', 'Tarefas']) {
       await tab(name).click()
       const page_ = page.locator('.page').filter({ visible: true })
       for (const scroll of [0, 300]) {
@@ -99,7 +99,7 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ao alto, ${name}: sai do ecrã`)
       if (shots) await page.screenshot({ path: `${shots}/duo-ao-alto-${name.replace(' ', '-')}-${colorScheme}.png` })
     }
-    await page.locator('.unplanned .settings').click()
+    await page.locator('.list-page .settings').click()
     assert.ok((await page.locator('dialog').boundingBox()).y >= 82)
     await page.getByRole('button', { name: 'Fechar' }).click()
     await tab('Dia').click()

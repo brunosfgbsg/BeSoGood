@@ -1,7 +1,7 @@
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
-  durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES, isOverdue, startFor, unplanned,
-  type Entry, type Half, type Slot, type Task,
+  durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES, startFor, unplanned,
+  type Entry, type Half, type Slot, type Status, type Task,
 } from '../lib/tasks'
 import { useDrag } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
@@ -12,6 +12,7 @@ interface Props extends TopBarProps {
   tasks: Task[]
   now: Day
   onOpen: (task: Task) => void
+  status: (task: Task) => Status
   onAdd: (start: Slot | null) => void
   onMove: (task: Task, start: Slot | null) => void
 }
@@ -19,7 +20,7 @@ interface Props extends TopBarProps {
 const HALVES: Half[] = [0, 1]
 const UNPLANNED = 'unplanned'
 
-export function WeekPage({ tasks, now, onOpen, onAdd, onMove, ...bar }: Props) {
+export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: Props) {
   const { day, onDay, onView } = bar
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
@@ -39,14 +40,14 @@ export function WeekPage({ tasks, now, onOpen, onAdd, onMove, ...bar }: Props) {
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction * 7)))
 
   const block = ({ task, part }: Entry, position: string, last = part) => {
-    const late = !task.done && (isOverdue(task, now) || endsAfterDeadline(task))
+    const late = !task.done && endsAfterDeadline(task)
     return (
       <button
         key={task.id}
         className="block"
         data-position={position}
         data-done={task.done || undefined}
-        data-late={late || undefined}
+        data-status={status(task)}
         data-before={part > 1 || undefined}
         data-after={last < task.halves || undefined}
         data-dragged={drag?.task.id === task.id || undefined}
@@ -56,7 +57,7 @@ export function WeekPage({ tasks, now, onOpen, onAdd, onMove, ...bar }: Props) {
         <span className="title">{task.done && <Check />}{task.title}</span>
         <span className="meta">
           {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
-          {task.deadline && <span>Limite {shortDate(task.deadline, now)}</span>}
+          {task.deadline && <span className={late ? 'late' : undefined}>Limite {shortDate(task.deadline, now)}</span>}
         </span>
       </button>
     )

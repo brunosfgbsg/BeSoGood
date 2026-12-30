@@ -3,10 +3,10 @@ import { DayPage } from './components/DayPage'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog } from './components/TaskDialog'
 import { SettingsButton, type View } from './components/TopBar'
-import { UnplannedPage } from './components/UnplannedPage'
+import { TasksPage } from './components/TasksPage'
 import { WeekPage } from './components/WeekPage'
 import { longDate, today, type Day } from './lib/days'
-import { changeTask, createTask, HALF_NAMES, unplanned, type Draft, type Slot, type Task } from './lib/tasks'
+import { changeTask, createTask, HALF_NAMES, pending, statusOf, type Draft, type Slot, type Task } from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
 import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
@@ -14,10 +14,13 @@ import { useTasks } from './lib/useTasks'
 interface Toast { text: string; undo?: () => void }
 type Editing = { task: Task } | { start: Slot | null }
 
-function useToday(): Day {
-  const [now, setNow] = useState(today)
+/** O dia e a hora certa, como «2026-12-30 14». Só muda quando muda a hora. */
+const clock = () => `${today()} ${new Date().getHours()}`
+
+function useClock(): { now: Day; hour: number } {
+  const [time, setTime] = useState(clock)
   useEffect(() => {
-    const update = () => setNow(today())
+    const update = () => setTime(clock())
     const timer = setInterval(update, 30_000)
     document.addEventListener('visibilitychange', update)
     return () => {
@@ -25,7 +28,8 @@ function useToday(): Day {
       document.removeEventListener('visibilitychange', update)
     }
   }, [])
-  return now
+  const [now, hour] = time.split(' ')
+  return { now, hour: Number(hour) }
 }
 
 const VIEW = 'besogood-vista'
@@ -40,7 +44,7 @@ function savedView(): View {
 }
 
 export function App() {
-  const now = useToday()
+  const { now, hour } = useClock()
   const [day, setDay] = useState(now)
   const [view, setView] = useState<View>(savedView)
   const show = (next: View) => {
@@ -101,13 +105,17 @@ export function App() {
     }
   }
 
-  const submit = async (draft: Draft) => {
+  const submit = async (draft: Draft, done?: boolean) => {
     if (!editing) return
-    const task = 'task' in editing ? changeTask(editing.task, draft) : createTask(draft)
+    const task = 'task' in editing ? changeTask(editing.task, done === undefined ? draft : { ...draft, done }) : createTask(draft)
     if (!(await save([task]))) return
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
     setEditing(null)
+    if (done && 'task' in editing) {
+      const { done: before } = editing.task
+      notify('Tarefa concluída', () => void save([changeTask(task, { done: before })]))
+    }
   }
 
   const remove = async (task: Task) => {
@@ -117,7 +125,8 @@ export function App() {
 
   const actions = {
     onOpen: (task: Task) => setEditing({ task }),
-    onToggle: (task: Task) => void change(task, { done: !task.done }),
+    onToggle: (task: Task) => void change(task, { done: !task.done }, task.done ? undefined : 'Tarefa concluída'),
+    status: (task: Task) => statusOf(task, now, hour),
   }
 
   const bar = {
@@ -139,13 +148,14 @@ export function App() {
           onAdd={(start) => setEditing({ start })}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <UnplannedPage {...actions} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
             tasks={tasks}
             now={now}
             onOpen={actions.onOpen}
+            status={actions.status}
             onAdd={(start) => setEditing({ start })}
             onMove={(task, start) =>
               void change(task, { start }, start
@@ -162,9 +172,9 @@ export function App() {
         <button aria-current={view === 'week' ? 'page' : undefined} onClick={() => show('week')}>
           Semana
         </button>
-        <button aria-current={view === 'unplanned' ? 'page' : undefined} onClick={() => show('unplanned')}>
-          Por planear
-          {unplanned(tasks).length > 0 && <span className="count">{unplanned(tasks).length}</span>}
+        <button aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
+          Tarefas
+          {pending(tasks).length > 0 && <span className="count">{pending(tasks).length}</span>}
         </button>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
         <SettingsButton sync={sync} onSettings={bar.onSettings} />

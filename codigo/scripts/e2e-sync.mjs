@@ -77,7 +77,7 @@ try {
   await add(phone.page, 'iPhone sem rede')
   await add(mac.page, 'Mac sem rede')
   await note(phone.page, 'Sem rede, guardado aqui')
-  await mac.page.getByRole('checkbox', { name: 'Feita: Escrita no iPhone' }).click()
+  await mac.page.locator('.day').getByRole('checkbox', { name: 'Feita: Escrita no iPhone' }).click()
   await settings(phone.page)
   await phone.page.getByText('Sem internet.').waitFor()
   await close(phone.page)

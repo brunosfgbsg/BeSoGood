@@ -5,14 +5,15 @@ import {
   type Draft, type Half, type Slot, type Task,
 } from '../lib/tasks'
 import { Dialog } from './Dialog'
-import { Minus, Plus } from './icons'
+import { Check, Minus, Plus, Trash } from './icons'
 
 interface Props {
   task: Task | null
   start: Slot | null
   suggestedDay: Day
   onClose: () => void
-  onSave: (draft: Draft) => Promise<void>
+  /** `done` só vem quando se conclui ou reabre a tarefa. */
+  onSave: (draft: Draft, done?: boolean) => Promise<void>
   onDelete: (task: Task) => void
 }
 
@@ -26,17 +27,27 @@ export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave
   const end = endOf({ start, halves })
   const late = endsAfterDeadline({ start, halves, deadline })
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const save = async (done?: boolean) => {
     if (!title.trim() || saving) return
     setSaving(true)
-    await onSave({ title: title.trim(), notes: notes.trim(), deadline, start, halves })
+    await onSave({ title: title.trim(), notes: notes.trim(), deadline, start, halves }, done)
     setSaving(false)
   }
 
   return (
     <Dialog title={task ? 'Editar tarefa' : 'Nova tarefa'} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}>
+        {task && (
+          <div className="buttons">
+            <button type="button" className="complete" disabled={!title.trim() || saving} onClick={() => void save(!task.done)}>
+              <Check /> {task.done ? 'Voltar a abrir' : 'Concluir'}
+            </button>
+            <button type="button" className="danger" onClick={() => onDelete(task)}><Trash /> Apagar</button>
+          </div>
+        )}
         <label className="field">
           O que há para fazer
           <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!task}
@@ -106,7 +117,6 @@ export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave
         </label>
 
         <div className="buttons">
-          {task && <button type="button" className="danger" onClick={() => onDelete(task)}>Apagar</button>}
           <button className="primary" disabled={!title.trim() || saving}>Guardar</button>
         </div>
       </form>

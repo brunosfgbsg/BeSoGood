@@ -12,7 +12,10 @@
   --border: #7c8ea1;
   --tint: #e6eef2;
   --block: #cfdfe8;
-  --late-bg: #f9e4e1;
+  --late-bg: #f9e0dc;
+  --now-bg: #faefc4;
+  --done-bg: #ddeed9;
+  --done-ink: #33553a;
   --late-ink: #8c1d16;
   --focus: #2f7fb8;
   --fold: #1b2a4940;     /* sombra da dobra entre as páginas */
@@ -35,16 +38,20 @@
   --tint: #263431;
   --block: #2f4540;
   --late-bg: #43211e;
+  --now-bg: #423a1c;
+  --done-bg: #20382a;
+  --done-ink: #b3d3ba;
   --late-ink: #ffc4be;
   --focus: #6bb8ec;
   --fold: #000000a0;
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
-html, body { background: var(--cover); }
+html, body { background: var(--cover); overscroll-behavior: none; }
+html:has(dialog[open]) { overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
-button, label, input, summary { -webkit-tap-highlight-color: transparent; }
+button, label, input { -webkit-tap-highlight-color: transparent; }
 ul { list-style: none; padding: 0; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 h1, h2, .number, .month { font-family: 'Barlow Condensed', Barlow, sans-serif; font-weight: 600; }
@@ -59,7 +66,7 @@ h1, h2, .number, .month { font-family: 'Barlow Condensed', Barlow, sans-serif; f
   min-height: calc(100dvh - 4rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding: .75rem 1rem 1.5rem;
 }
-.cover:not([data-view='day']) .day, .cover:not([data-view='unplanned']) .unplanned { display: none; }
+.cover:not([data-view='day']) .day, .cover:not([data-view='tasks']) .list-page { display: none; }
 
 /* Cabeçalho do dia */
 .bar, .date { display: flex; align-items: center; }
@@ -102,16 +109,25 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .title { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 0 .9rem; font-size: .9rem; color: var(--soft); }
 .late { color: var(--red); font-weight: 500; }
-[data-done] .title { text-decoration: line-through; color: var(--soft); font-weight: 400; }
+/* Cores do estado: concluída a verde, em execução a amarelo, atrasada a vermelho. */
+.task:is([data-status='late'], [data-status='now'], [data-status='done']) { margin: 0 -.5rem; padding: 0 .5rem; }
+.task[data-status='late'] { background: var(--late-bg); }
+.task[data-status='now'] { background: var(--now-bg); }
+.task[data-status='done'] { background: var(--done-bg); }
+.task:is([data-status='late'], [data-status='now']) .meta { color: var(--ink); }
+.task[data-status='late'] .late { color: var(--late-ink); }
+.task[data-status='done'] .meta { color: var(--done-ink); }
+[data-done] .title { text-decoration: line-through; color: var(--done-ink); font-weight: 400; }
 .small { flex: none; margin-left: .5rem; padding: .55rem .8rem; border: 1.5px solid var(--ink); border-radius: .5rem; font-weight: 500; font-size: .95rem; }
 .add { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: var(--row); color: var(--soft); border-bottom: 1px solid var(--rule); }
 .add svg { width: 1.3rem; }
 .late-list { margin-top: 1.1rem; }
 .late-list h2 { color: var(--red); }
-.unplanned .bar { padding: .3rem 0; border-bottom: 2px solid var(--ink); }
+.list-page .bar { padding: .3rem 0; border-bottom: 2px solid var(--ink); }
 .empty { padding: 1rem 0; color: var(--soft); max-width: 34ch; }
-details { margin-top: 1.5rem; }
-summary { padding: .6rem 0; color: var(--soft); cursor: pointer; }
+.lists { margin: .8rem 0 .3rem; }
+.lists button { flex: 1; padding: .6rem .3rem; font-weight: 500; }
+.lists [aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
 
 /* Semana. No iPhone, cada dia é uma linha com a manhã e a tarde lado a lado. */
 .segments.switch, .tray { display: none; }
@@ -140,9 +156,11 @@ summary { padding: .6rem 0; color: var(--soft); cursor: pointer; }
 .block .title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; -webkit-hyphens: auto; hyphens: auto; }
 .block .title svg { width: 1rem; height: 1rem; margin-right: .2rem; vertical-align: -.15rem; stroke-width: 3; }
 .block .meta { font-size: .8rem; color: var(--ink); opacity: .85; gap: 0 .6rem; }
-.block[data-late] { background: var(--late-bg); color: var(--late-ink); }
-.block[data-late] .meta { color: inherit; }
-.block[data-done] { background: none; box-shadow: inset 0 0 0 1.5px var(--rule); }
+.block[data-status='late'] { background: var(--late-bg); color: var(--late-ink); }
+.block[data-status='now'] { background: var(--now-bg); }
+.block[data-status='done'] { background: var(--done-bg); }
+.block:is([data-status='late'], [data-status='done']) .meta { color: inherit; }
+.block .late { color: var(--late-ink); }
 .block[data-dragged] { opacity: .4; }
 /* Um dia inteiro ocupa a manhã e a tarde. O lado por onde a tarefa continua fica sem canto redondo. */
 .block[data-position='whole'] { position: absolute; z-index: 1; inset: 3px calc(-100% + 2px) 3px 3px; }
@@ -162,7 +180,7 @@ summary { padding: .6rem 0; color: var(--soft); cursor: pointer; }
 .toast button { padding: .6rem .8rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 
 /* Janelas */
-dialog { width: 100%; max-width: 32rem; max-height: 92dvh; margin: auto auto 0; padding: .75rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom)); border: 0; border-radius: 1rem 1rem 0 0; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+dialog { width: 100%; max-width: 32rem; max-height: 92dvh; margin: auto auto 0; padding: .75rem 1.1rem calc(1.1rem + env(safe-area-inset-bottom)); border: 0; border-radius: 1rem 1rem 0 0; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: none; }
 dialog::backdrop { background: #0c1f1c99; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
 .sheet-head h2 { font-size: 1.5rem; }
@@ -198,6 +216,8 @@ textarea { resize: vertical; display: block; }
 .primary { flex: 1; background: var(--fill); color: var(--on-fill); }
 .primary:disabled { opacity: .45; cursor: default; }
 .danger { color: var(--red); border: 1.5px solid currentColor; }
+.complete { background: var(--done-bg); color: var(--done-ink); border: 1.5px solid currentColor; }
+.buttons > :is(.complete, .danger) { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .4rem; border-radius: .5rem; font-weight: 600; }
 .secondary { position: relative; display: grid; place-items: center; border: 1.5px solid var(--ink); cursor: pointer; }
 .secondary input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .secondary:focus-within { outline: 3px solid var(--focus); }
@@ -222,13 +242,13 @@ textarea { resize: vertical; display: block; }
   .cover, .cover[data-view] { padding: max(1.5rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom)); }
   .book { display: grid; grid-template-columns: 3fr 2fr; max-width: 68rem; margin: 0 auto; }
   .cover[data-view] .page { display: block; }
-  .cover[data-view='week'] :is(.day, .unplanned) { display: none; }
+  .cover[data-view='week'] :is(.day, .list-page) { display: none; }
   .cover[data-view='week'] .book { display: block; max-width: 92rem; }
   .page, .cover[data-view] .page { min-height: calc(100dvh - 3rem); padding: 1.25rem 2rem 2rem; }
   .day { border-radius: .5rem 0 0 .5rem; box-shadow: inset -14px 0 14px -14px var(--fold); }
-  .unplanned { border-radius: 0 .5rem .5rem 0; box-shadow: inset 14px 0 14px -14px var(--fold); }
+  .list-page { border-radius: 0 .5rem .5rem 0; box-shadow: inset 14px 0 14px -14px var(--fold); }
   /* O dia, ao lado, já tem o estado da sincronização e as definições. */
-  .unplanned :is(.sync-note, .settings) { display: none; }
+  .list-page :is(.sync-note, .settings) { display: none; }
   .number { font-size: 6.5rem; }
   h1 { font-size: 2.1rem; }
   .week-page { border-radius: .5rem; }
@@ -313,7 +333,7 @@ textarea { resize: vertical; display: block; }
   :root[data-side] { --status-end: 112px; } /* aberto, a câmara não está nesta coluna */
   /* Aberto, «Por planear» já está à vista ao lado do dia. */
   [data-side] .tabs button:nth-child(3) { display: none; }
-  [data-side] .cover[data-view='unplanned'] .tabs button:first-child { background: var(--fill); color: var(--on-fill); font-weight: 600; }
+  [data-side] .cover[data-view='tasks'] .tabs button:first-child { background: var(--fill); color: var(--on-fill); font-weight: 600; }
 }
 
 /* iPhone Duo aberto ao alto: a hora e a bateria ficam à direita, numa faixa em cima.
@@ -322,7 +342,7 @@ textarea { resize: vertical; display: block; }
 [data-strip] .cover { padding-top: 0; padding-bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
 [data-strip] .page { min-height: calc(100dvh - 4.4rem - env(safe-area-inset-bottom)); padding-top: 0; }
 [data-strip] .bar { position: sticky; z-index: 3; top: 0; height: calc(env(safe-area-inset-top) + 6px); margin: 0 -1rem .3rem; padding: 14px 156px 0 1rem; background: var(--paper); }
-[data-strip] .unplanned .bar { margin: 0 0 .3rem; padding-left: 0; padding-right: 140px; }
+[data-strip] .list-page .bar { margin: 0 0 .3rem; padding-left: 0; padding-right: 140px; }
 [data-strip] .tabs { gap: .5rem; padding: .4rem 1rem calc(.2rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
 [data-strip] .tabs button:not(.settings) { height: 3.4rem; color: var(--ink); border-radius: .5rem; }
 [data-strip] .tabs button[aria-current] { background: var(--fill); color: var(--on-fill); box-shadow: none; }

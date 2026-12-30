@@ -3,7 +3,7 @@ import type { SyncStatus } from '../lib/useSync'
 import { Settings } from './icons'
 import { SyncNote } from './SyncNote'
 
-export type View = 'day' | 'week' | 'unplanned'
+export type View = 'day' | 'week' | 'tasks'
 
 export interface TopBarProps {
   day: Day

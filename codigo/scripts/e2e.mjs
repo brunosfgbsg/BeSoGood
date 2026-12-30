@@ -61,20 +61,20 @@ try {
   await page.getByText('parte 2 de 3').waitFor()
   await page.getByText('parte 3 de 3').waitFor()
 
-  await page.getByRole('button', { name: /^Por planear/ }).tap()
-  await page.locator('.unplanned .add').tap()
+  await page.getByRole('button', { name: /^Tarefas/ }).tap()
+  await page.locator('.list-page .add').tap()
   await page.getByLabel('O que há para fazer').fill('Renovar o seguro do carro')
   await page.getByLabel('Data limite').fill('2027-01-15')
   await page.getByRole('button', { name: 'Guardar' }).tap()
-  await page.locator('.unplanned .task').waitFor()
+  await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor()
   await shot('4-por-planear')
 
   // Apagar e anular
-  await page.locator('.unplanned .body').tap()
+  await page.locator('.list-page .body', { hasText: 'Renovar' }).tap()
   await page.getByRole('button', { name: 'Apagar' }).tap()
-  await page.locator('.unplanned .task').waitFor({ state: 'detached' })
+  await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Anular' }).tap()
-  await page.locator('.unplanned .task').waitFor()
+  await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor()
 
   // Exportar, apagar os dados do dispositivo e importar
   await page.getByRole('button', { name: 'Dia', exact: true }).tap()
@@ -98,7 +98,7 @@ try {
     }
   }))
   await page.reload()
-  assert.equal(await page.locator('.task').count(), 0)
+  assert.equal(await page.locator('.day .task').count(), 0)
   await page.getByRole('button', { name: 'Definições' }).tap()
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByText('4 tarefas importadas').waitFor()
@@ -106,11 +106,11 @@ try {
   // No dia seguinte ao fim do trabalho, o que falta aparece em «Atrasadas»
   await page.clock.setFixedTime(new Date('2027-01-04T10:00:00Z'))
   await page.reload()
-  assert.equal(await page.locator('.late-list .task').count(), 2)
+  assert.equal(await page.locator('.day .late-list .task').count(), 2)
   await shot('6-atrasadas')
   await page.getByRole('button', { name: 'Para hoje' }).first().tap()
   await page.locator('.half .task').first().waitFor()
-  assert.equal(await page.locator('.late-list .task').count(), 1)
+  assert.equal(await page.locator('.day .late-list .task').count(), 1)
 
   for (const [name, width, height] of [['ipad', 820, 1180], ['mac', 1440, 900], ['iphone-pequeno', 320, 568]]) {
     await page.setViewportSize({ width, height })

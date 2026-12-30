@@ -4,7 +4,7 @@ import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
   changeTask, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
-  slotsOf, startFor, type Draft, type Half,
+  slotsOf, startFor, statusOf, type Draft, type Half,
 } from '../src/lib/tasks'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
@@ -52,6 +52,20 @@ test('atrasadas', () => {
   expect(isOverdue(planned, '2026-12-30')).toBe(true)
   expect(isOverdue({ ...planned, done: true }, '2026-12-30')).toBe(false)
   expect(isOverdue(createTask(draft({ deadline: '2026-12-28' })), '2026-12-29')).toBe(true)
+})
+
+test('estado conforme o dia e a hora', () => {
+  // Terça à tarde e quarta de manhã
+  const task = createTask(draft({ start: at('2026-12-29', 1), halves: 2 }))
+  expect(statusOf(task, '2026-12-29', 13)).toBe('next')
+  expect(statusOf(task, '2026-12-29', 14)).toBe('now')
+  expect(statusOf(task, '2026-12-30', 12)).toBe('now')
+  expect(statusOf(task, '2026-12-30', 13)).toBe('late')
+  expect(statusOf({ ...task, done: true }, '2026-12-31', 9)).toBe('done')
+  expect(statusOf({ ...task, deadline: '2026-12-28' }, '2026-12-29', 9)).toBe('late')
+  expect(statusOf(createTask(draft({ deadline: '2026-12-29' })), '2026-12-29', 20)).toBe('unplanned')
+  // De sexta à tarde a segunda de manhã, continua em execução no fim de semana
+  expect(statusOf(createTask(draft({ start: at('2027-01-08', 1), halves: 2 })), '2027-01-09', 12)).toBe('now')
 })
 
 test('num meio dia, as feitas e as apagadas não ficam à frente', () => {

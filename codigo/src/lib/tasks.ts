@@ -83,6 +83,23 @@ export function isOverdue(task: Task, now: Day): boolean {
   return end ? end.day < now : !!task.deadline && task.deadline < now
 }
 
+export type Status = 'done' | 'late' | 'now' | 'next' | 'unplanned'
+
+const STARTS = [9, 14] as const
+const ENDS = [13, 18] as const
+
+/** Em que ponto está uma tarefa, a esta hora: conta o meio dia em que começa e aquele em que acaba. */
+export function statusOf(task: Task, day: Day, hour: number): Status {
+  if (task.done) return 'done'
+  if (task.deadline && task.deadline < day) return 'late'
+  const end = endOf(task)
+  if (!task.start || !end) return 'unplanned'
+  const passed = (slot: Slot, hours: readonly [number, number]) =>
+    slot.day < day || (slot.day === day && hour >= hours[slot.half])
+  if (passed(end, ENDS)) return 'late'
+  return passed(task.start, STARTS) ? 'now' : 'next'
+}
+
 const byDeadline = (a: Task, b: Task) =>
   (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt - b.createdAt
 
@@ -104,8 +121,14 @@ export const overdue = (tasks: Task[], now: Day) => tasks.filter((t) => isOverdu
 export const unplanned = (tasks: Task[]) =>
   tasks.filter((t) => !t.deleted && !t.done && !t.start).sort(byDeadline)
 
-export const unplannedDone = (tasks: Task[]) =>
-  tasks.filter((t) => !t.deleted && t.done && !t.start).sort((a, b) => b.updatedAt - a.updatedAt)
+const slotKey = ({ start }: Task) => (start ? `${start.day}${start.half}` : '9999')
+
+/** Tudo o que falta fazer, pela ordem em que está planeado. */
+export const pending = (tasks: Task[]) =>
+  tasks.filter((t) => !t.deleted && !t.done).sort((a, b) => slotKey(a).localeCompare(slotKey(b)) || byDeadline(a, b))
+
+export const completed = (tasks: Task[]) =>
+  tasks.filter((t) => !t.deleted && t.done).sort((a, b) => b.updatedAt - a.updatedAt)
 
 export function createTask(draft: Draft, now = Date.now()): Task {
   return { ...draft, id: crypto.randomUUID(), done: false, deleted: false, createdAt: now, updatedAt: now }

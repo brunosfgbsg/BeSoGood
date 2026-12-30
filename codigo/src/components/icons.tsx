@@ -9,6 +9,7 @@ export const Next = () => <Icon d="M9 5l7 7-7 7" />
 export const Check = () => <Icon d="M5 12.5l4.5 4.5L19 7.5" />
 export const Plus = () => <Icon d="M12 5v14M5 12h14" />
 export const Minus = () => <Icon d="M5 12h14" />
+export const Trash = () => <Icon d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
 export const Settings = () => (
   <Icon d="M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8.5 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" />
 )
