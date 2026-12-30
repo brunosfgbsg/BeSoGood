@@ -1,8 +1,8 @@
 import { shortDate, weekdayShort, type Day } from '../lib/days'
-import { durationLabel, endsAfterDeadline, HALF_NAMES, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
+import { durationLabel, endsAfterDeadline, HALF_NAMES, isDoneBlock, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
 import type { Handle } from '../lib/useDrag'
 import { Check } from './icons'
-import { PriorityMark } from './Priority'
+import { PriorityMark, RepeatMark } from './Priority'
 
 interface DragProps { dragged?: boolean; handle?: ReturnType<Handle> }
 
@@ -46,8 +46,9 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
           )}
           <span>
             {durationLabel(task.halves)}
-            {part && task.halves > 1 ? `, parte ${part} de ${task.halves}` : ''}
+            {part && task.halves > 1 && !isDoneBlock(task) ? `, parte ${part} de ${task.halves}` : ''}
           </span>
+          <RepeatMark task={task} />
           {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
           {task.deadline && (
             <span className={late ? 'late' : undefined}>

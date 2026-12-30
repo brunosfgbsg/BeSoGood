@@ -4,7 +4,7 @@ import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
   accumulates, changeTask, completion, currentSlot, isTask, pending, place, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
-  slotsOf, startFor, statusOf, waiting, type Draft, type Half,
+  slotsOf, startFor, statusOf, waiting, workedSlot, type Draft, type Half,
 } from '../src/lib/tasks'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
@@ -131,26 +131,37 @@ test('o bloco atual, ou o próximo fora de horas e ao fim de semana', () => {
 
 test('acumular: só avança o que ficou por fazer, e o original não muda', () => {
   const missed = createTask(draft({ start: at('2026-12-28', 0), halves: 2 }))
-  const placed = place(missed, '2026-12-30', 15)
+  const placed = place(missed, '2026-12-30', 15, true)
   expect(placed).toEqual({ ...missed, start: at('2026-12-30', 1), carriedFrom: at('2026-12-28', 0) })
   expect(missed.start).toEqual(at('2026-12-28', 0))
   expect(statusOf(placed, '2026-12-30', 15)).toBe('now')
-  expect(statusOf(place(missed, '2026-12-30', 20), '2026-12-30', 20)).toBe('now')
-  expect(statusOf(place({ ...missed, deadline: '2026-12-29' }, '2026-12-30', 15), '2026-12-30', 15)).toBe('late')
+  expect(statusOf(place(missed, '2026-12-30', 20, true), '2026-12-30', 20)).toBe('now')
+  expect(statusOf(place({ ...missed, deadline: '2026-12-29' }, '2026-12-30', 15, true), '2026-12-30', 15)).toBe('late')
   // A meio, no futuro, sem dia, concluída ou apagada: fica onde está
   for (const [task, day, hour] of [
     [missed, '2026-12-28', 15], [missed, '2026-12-27', 9], [createTask(draft()), '2026-12-30', 15],
     [{ ...missed, done: true }, '2026-12-30', 15], [{ ...missed, deleted: true }, '2026-12-30', 15],
-  ] as const) expect(place(task, day, hour)).toBe(task)
+  ] as const) expect(place(task, day, hour, true)).toBe(task)
+  expect(place(missed, '2026-12-30', 15, false)).toBe(missed)
 })
 
-test('acumular: concluída, fica onde foi concluída só enquanto o modo está ligado', () => {
-  const missed = createTask(draft({ start: at('2026-12-28', 0) }))
-  const done = changeTask(missed, completion(place(missed, '2026-12-30', 20), true, '2026-12-30', 20))
-  expect(done.start).toEqual(at('2026-12-28', 0))
-  expect(place(done, '2027-01-05', 10).start).toEqual(at('2026-12-30', 1))
-  expect(completion(done, false, '2026-12-30', 20)).toEqual({ done: false, doneIn: undefined })
-  expect(completion(missed, true, '2026-12-28', 10).doneIn).toBeUndefined()
+test('concluída, fica no bloco em que foi concluída, nos dois modos', () => {
+  const late = createTask(draft({ start: at('2026-12-28', 0), halves: 3 }))
+  for (const task of [late, createTask(draft({ start: at('2027-01-08', 0) })), createTask(draft())]) {
+    const done = changeTask(task, completion(true, '2026-12-30', 20))
+    expect(done.start).toEqual(task.start)
+    for (const mode of [true, false]) {
+      const placed = place(done, '2027-01-05', 10, mode)
+      expect(placed.start).toEqual(at('2026-12-30', 1))
+      expect(entriesAt([placed], at('2026-12-30', 1))).toHaveLength(1)
+      expect(entriesAt([placed], at('2026-12-31', 0))).toHaveLength(0)
+    }
+    const reopened = changeTask(done, completion(false, '2027-01-05', 10))
+    expect(place(reopened, '2026-12-27', 10, false).start).toEqual(task.start)
+  }
+  expect([['2026-12-30', 8], ['2026-12-30', 13], ['2026-12-30', 14], ['2027-01-02', 10], ['2027-01-04', 7]]
+    .map(([day, hour]) => workedSlot(day as string, hour as number)))
+    .toEqual([at('2026-12-29', 1), at('2026-12-30', 0), at('2026-12-30', 1), at('2027-01-02', 0), at('2027-01-01', 1)])
 })
 
 test('a escolha do modo vai com as tarefas, sem aparecer entre elas', () => {

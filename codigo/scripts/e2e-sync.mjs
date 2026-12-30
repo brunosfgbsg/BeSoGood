@@ -13,6 +13,8 @@ const errors = []
 async function open(options) {
   const context = await browser.newContext({ locale: 'pt-PT', ...options })
   const page = await context.newPage()
+  // De manhã, para o que se conclui ficar no dia de hoje a qualquer hora a que o teste corra
+  await page.clock.install({ time: new Date(new Date().setHours(10, 0, 0, 0)) })
   page.setDefaultTimeout(10_000)
   page.on('pageerror', (e) => errors.push(e.message))
   await context.route('https://api.github.com/**', async (route) => {

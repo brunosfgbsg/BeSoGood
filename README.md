@@ -22,6 +22,7 @@ CHROME=/caminho/do/chrome node scripts/e2e-sync.mjs     # dois dispositivos com 
 CHROME=/caminho/do/chrome node scripts/e2e-update.mjs   # atualiza de uma versão para a seguinte
 CHROME=/caminho/do/chrome node scripts/e2e-duo.mjs      # iPhone Duo, fechado e aberto
 CHROME=/caminho/do/chrome node scripts/e2e-tasks.mjs    # concluir, apagar, cores e scroll
+CHROME=/caminho/do/chrome node scripts/e2e-repeat.mjs   # tarefas que se repetem
 ```
 
 ## Nova versão

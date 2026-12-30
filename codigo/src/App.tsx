@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DayPage } from './components/DayPage'
 import { SettingsDialog } from './components/SettingsDialog'
-import { TaskDialog } from './components/TaskDialog'
+import { TaskDialog, type Scope } from './components/TaskDialog'
 import { SettingsButton, type View } from './components/TopBar'
 import { TasksPage } from './components/TasksPage'
 import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
-import { today, type Day } from './lib/days'
+import { addDays, startOfWeek, today, type Day } from './lib/days'
+import { changeFollowing, expand, storedTask } from './lib/repeat'
 import {
   accumulates, changeTask, completion, createTask, pending, place, statusOf, waiting,
   type Draft, type PlacedTask, type Slot, type Task,
@@ -99,36 +100,61 @@ export function App() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  // O que se vê. Para gravar, parte-se sempre da tarefa original, e não da que avançou.
-  const shown: PlacedTask[] | null = tasks && (accumulates(tasks) ? tasks.map((task) => place(task, now, hour)) : tasks)
+  // O que se vê. Para gravar, parte-se sempre da tarefa original, e não de como se mostra.
+  const accumulate = !!tasks && accumulates(tasks)
+  const monday = startOfWeek(day)
+  const shown = tasks &&
+    expand(tasks, now, hour, monday, addDays(monday, 6), accumulate).map((task) => place(task, now, hour, accumulate))
 
-  const change = async (task: Task, changes: Partial<Task>, message?: string): Promise<boolean> => {
-    const original = tasks?.find((t) => t.id === task.id) ?? task
-    const next = changeTask(original, changes)
-    if (!(await save([next]))) return false
-    if (message) notify(message, () => void save([changeTask({ ...original, updatedAt: next.updatedAt }, {})]))
+  /** Grava, e deixa anular. O que não existia antes fica apagado ao anular. */
+  const apply = async (changed: Task[], message?: string): Promise<boolean> => {
+    const before = changed.map((task) => storedTask(tasks!, task.id) ?? { ...task, deleted: true })
+    if (!(await save(changed))) return false
+    if (message)
+      notify(message, () => void save(before.map((task, i) => changeTask({ ...task, updatedAt: changed[i].updatedAt }, {}))))
     return true
   }
 
-  const move: Move = (task, start) => void change(task, { start, doneIn: undefined }, movedText(start))
+  const change = (task: Task, changes: Partial<Task>, message?: string) =>
+    apply([changeTask(storedTask(tasks!, task.id) ?? task, changes)], message)
+
+  // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
+  const move: Move = (task, start) => void change(task, task.done && start ? { doneIn: start } : { start }, movedText(start))
   const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone))
 
   if (!tasks || !shown) return null
 
-  /** Se não se mexeu no dia de uma tarefa que avançou, o bloco original fica como estava. */
-  const edits = (task: PlacedTask, { start, ...draft }: Draft): Partial<Task> =>
-    start?.day === task.start?.day && start?.half === task.start?.half ? draft : { ...draft, start, doneIn: undefined }
+  /** O que se escreveu na janela. Se não se mexeu no dia, o bloco original fica como estava. */
+  const edits = (task: PlacedTask, { start, repeat, ...draft }: Draft, done = task.done): Partial<Task> => ({
+    ...draft,
+    // Numa série, a repetição pertence à regra e não a cada vez.
+    ...(!task.rule && { repeat }),
+    ...((start?.day !== task.start?.day || start?.half !== task.start?.half) &&
+      (task.done && done && start ? { doneIn: start } : { start })),
+  })
 
-  const submit = async (draft: Draft, done?: boolean) => {
+  const following = (task: PlacedTask, draft: Draft) => {
+    const original = storedTask(tasks, task.id)!
+    return changeFollowing(tasks, original, { ...draft, start: edits(task, draft).start === undefined ? original.start : draft.start })
+  }
+
+  const submit = async (draft: Draft, scope: Scope, done?: boolean) => {
     if (!editing) return
     if ('task' in editing) {
       const { task } = editing
-      const changes = edits(task, draft)
-      const saved = await change(
-        task,
-        done === undefined ? changes : { ...completion('start' in changes ? { ...task, carriedFrom: undefined } : task, done, now, hour), ...changes },
-        done ? 'Tarefa concluída' : undefined,
-      )
+      if (done && draft.repeat && !task.rule) {
+        // Passou a repetir-se e ficou feita ao mesmo tempo: a feita é só a primeira vez.
+        const series = changeTask(storedTask(tasks, task.id)!, edits(task, draft, false))
+        const first = storedTask([series], `${series.id}@${series.start!.day}`)!
+        if (!(await apply([series, changeTask(first, completion(true, now, hour))]))) return
+        notify('Tarefa concluída')
+        setEditing(null)
+        return
+      }
+      const saved = scope === 'following'
+        ? await apply(following(task, draft), 'Alterada esta e as seguintes')
+        : await change(task, { ...edits(task, draft, done), ...(done !== undefined && completion(done, now, hour)) },
+          done ? 'Tarefa concluída' : undefined)
       if (saved) setEditing(null)
       return
     }
@@ -138,30 +164,29 @@ export function App() {
     setEditing(null)
   }
 
-  const leave = async (draft: Draft) => {
+  const leave = async (draft: Draft, scope: Scope) => {
     if (!editing) return
+    setEditing(null)
     if ('task' in editing) {
-      setEditing(null)
-      await change(editing.task, edits(editing.task, draft), 'Alterações guardadas')
+      const { task } = editing
+      if (scope === 'following') await apply(following(task, draft), 'Alterada esta e as seguintes')
+      else await change(task, edits(task, draft), task.rule ? 'Alterada só desta vez' : 'Alterações guardadas')
       return
     }
-    const task = createTask(draft)
-    if (!(await save([task]))) return
-    void navigator.storage?.persist?.()
-    setEditing(null)
-    notify('Tarefa criada', () => void save([changeTask(task, { deleted: true })]))
+    if (await apply([createTask(draft)], 'Tarefa criada')) void navigator.storage?.persist?.()
   }
 
-  const remove = async (task: Task) => {
+  const remove = async (task: Task, scope: Scope) => {
     setEditing(null)
-    await change(task, { deleted: true }, 'Tarefa apagada')
+    if (scope === 'following') await apply(changeFollowing(tasks, storedTask(tasks, task.id)!, null), 'Apagada esta e as seguintes')
+    else await change(task, { deleted: true }, 'Tarefa apagada')
   }
 
   const toPlace = waiting(shown, now, hour)
 
   const actions = {
     onOpen: (task: PlacedTask) => setEditing({ task }),
-    onToggle: (task: PlacedTask) => void change(task, completion(task, !task.done, now, hour), task.done ? undefined : 'Tarefa concluída'),
+    onToggle: (task: PlacedTask) => void change(task, completion(!task.done, now, hour), task.done ? undefined : 'Tarefa concluída'),
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 

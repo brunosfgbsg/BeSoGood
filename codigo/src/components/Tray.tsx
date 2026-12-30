@@ -19,11 +19,12 @@ export const movedText = (start: Slot | null) =>
 export function drop(tasks: Task[], onMove: Move, dragged: Task, part: number, zone: string) {
   const task = tasks.find((t) => t.id === dragged.id)
   if (!task) return
+  const target: Slot = { day: zone.slice(0, 10), half: zone.endsWith('1') ? 1 : 0 }
   if (zone === UNPLANNED) {
-    if (task.start && part > 0) onMove(task, null)
+    if (task.start && part > 0 && !task.done) onMove(task, null)
     return
   }
-  const start = startFor(task.halves, part || 1, { day: zone.slice(0, 10), half: zone.endsWith('1') ? 1 : 0 })
+  const start = task.done ? target : startFor(task.halves, part || 1, target)
   if (start.day !== task.start?.day || start.half !== task.start.half) onMove(task, start)
 }
 

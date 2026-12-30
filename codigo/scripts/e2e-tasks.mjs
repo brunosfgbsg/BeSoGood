@@ -176,11 +176,13 @@ try {
     await page.reload()
     await page.locator('.week-page [data-drop="2026-12-30-0"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
     await accumulate()
-    await page.locator('.week-page [data-drop="2026-12-28-1"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
-    assert.equal(await at(30, 0, 'Rever').count(), 0)
+    // Sem o modo, continua onde foi concluída; ao reabrir, volta ao bloco planeado
+    await page.locator('.week-page [data-drop="2026-12-30-0"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
+    assert.equal(await at(28, 1, 'Rever').count(), 0)
     // Arrastar ou mudar o dia de uma que avançou escolhe um bloco novo, que fica
-    await at(28, 1, 'Rever').click()
+    await at(30, 0, 'Rever').click()
     await page.getByRole('button', { name: 'Reabrir' }).click()
+    await at(28, 1, 'Rever').waitFor()
     await accumulate()
     await at(30, 0, 'Rever').click()
     await page.getByLabel('Dia em que a faço').fill('2026-12-31')

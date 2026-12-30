@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react'
 import { addDays, shortDate, today, weekdayShort, type Day } from '../lib/days'
+import { REPEAT_NAMES } from '../lib/repeat'
 import {
   durationLabel, endOf, endsAfterDeadline, HALF_NAMES, MAX_HALVES, PRIORITY_NAMES,
-  type Draft, type Half, type PlacedTask, type Priority, type Slot, type Task,
+  type Draft, type Half, type PlacedTask, type Priority, type Repeat, type Slot, type Task,
 } from '../lib/tasks'
 import { Dialog } from './Dialog'
-import { Calendar, Check, Close, Copy, Minus, Plus, Trash } from './icons'
+import { Calendar, Check, Close, Copy, Minus, Plus, Repeat as RepeatIcon, Trash } from './icons'
+
+/** Numa tarefa que se repete: só esta vez, ou também todas as seguintes. */
+export type Scope = 'one' | 'following'
 
 interface Props {
   task: PlacedTask | null
@@ -15,15 +19,21 @@ interface Props {
   suggestedDay: Day
   onClose: () => void
   /** `done` só vem quando se conclui ou reabre a tarefa. */
-  onSave: (draft: Draft, done?: boolean) => Promise<void>
+  onSave: (draft: Draft, scope: Scope, done?: boolean) => Promise<void>
   /** Guarda o que ficou escrito ao tocar fora da janela, com a possibilidade de anular. */
-  onLeave: (draft: Draft) => Promise<void>
-  onDelete: (task: Task) => void
+  onLeave: (draft: Draft, scope: Scope) => Promise<void>
+  onDelete: (task: Task, scope: Scope) => void
   onDuplicate: (draft: Draft) => void
 }
 
-const fields = ({ title, notes, deadline, start, halves, priority }: Draft): Draft =>
-  ({ title, notes, deadline, start: start && { day: start.day, half: start.half }, halves, priority: priority ?? 0 })
+const fields = ({ title, notes, deadline, start, halves, priority, repeat }: Draft): Draft => ({
+  title, notes, deadline, start: start && { day: start.day, half: start.half }, halves, priority: priority ?? 0,
+  // Uma série não pode acabar antes de começar.
+  repeat: (start && repeat && {
+    every: repeat.every, until: repeat.until && (repeat.until < start.day ? start.day : repeat.until),
+  }) || null,
+})
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Aqui o espaço é curto: o ano só aparece quando faz falta para não haver dúvida. */
 const chipDate = (day: Day) => {
@@ -64,22 +74,35 @@ export function TaskDialog({
   const [start, setStart] = useState<Slot | null>(initial)
   const [halves, setHalves] = useState(from?.halves ?? 1)
   const [priority, setPriority] = useState<Priority>(from?.priority ?? 0)
+  const [repeat, setRepeat] = useState<Repeat | null>(task?.rule ?? null)
+  /** À espera de saber se é só desta vez ou também das seguintes. */
+  const [asking, setAsking] = useState<'save' | 'delete' | null>(null)
   const [saving, setSaving] = useState(false)
   const end = endOf({ start, halves })
   const late = endsAfterDeadline({ start, halves, deadline })
 
-  const draft = fields({ title: title.trim(), notes: notes.trim(), deadline, start, halves, priority })
+  const draft = fields({ title: title.trim(), notes: notes.trim(), deadline, start, halves, priority, repeat })
+  const before = task && fields({ ...task, repeat: task.rule })
+  const repeats = !!task?.rule
+  // Mudar a própria repetição só faz sentido daqui para a frente.
+  const ruleChanged = repeats && !same(before!.repeat, draft.repeat) && !!draft.start
 
-  const save = async (done?: boolean) => {
+  const save = async (done?: boolean, scope?: Scope) => {
     if (!draft.title || saving) return
+    if (repeats && !scope && done === undefined && !ruleChanged) {
+      if (same(before, draft)) onClose()
+      else setAsking('save')
+      return
+    }
     setSaving(true)
-    await onSave(draft, done)
+    await onSave(draft, scope ?? (ruleChanged && done === undefined ? 'following' : 'one'), done)
     setSaving(false)
   }
 
   const titleInput = useRef<HTMLInputElement>(null)
   const leave = async () => {
     if (saving) return
+    if (asking === 'delete') return onClose()
     // Uma tarefa que já existe não fica sem título.
     const kept = { ...draft, title: draft.title || (task?.title ?? '') }
     if (!kept.title) {
@@ -87,12 +110,12 @@ export function TaskDialog({
       else onClose()
       return
     }
-    if (task && JSON.stringify(fields(task)) === JSON.stringify(kept)) {
+    if (same(before, kept)) {
       onClose()
       return
     }
     setSaving(true)
-    await onLeave(kept)
+    await onLeave(kept, ruleChanged ? 'following' : 'one')
     setSaving(false)
   }
 
@@ -144,12 +167,34 @@ export function TaskDialog({
             onChange={setDeadline} clearLabel="Tirar a data limite" onClear={() => setDeadline(null)} />
         </div>
 
+        {start && !task?.done && (
+          <div className="line">
+            <div className="chip">
+              <label>
+                <RepeatIcon />
+                <span>{repeat ? REPEAT_NAMES[repeat.every] : 'Não repete'}</span>
+                <select aria-label="Repetir" value={repeat?.every ?? ''}
+                  onChange={(e) => setRepeat(e.target.value
+                    ? { every: e.target.value as Repeat['every'], until: repeat?.until ?? null } : null)}>
+                  <option value="">Não repete</option>
+                  {Object.entries(REPEAT_NAMES).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+                </select>
+              </label>
+            </div>
+            {repeat && (
+              <DateChip label="Repetir até" value={repeat.until} text={repeat.until ? `Até ${chipDate(repeat.until)}` : 'Sem fim'}
+                onChange={(until) => setRepeat({ ...repeat, until })}
+                clearLabel="Repetir sem fim" onClear={() => setRepeat({ ...repeat, until: null })} />
+            )}
+          </div>
+        )}
+
         {task?.carriedFrom && start === initial && (
           <p className="ends">
             Avançou de {weekdayShort(task.carriedFrom.day)}, {chipDate(task.carriedFrom.day)}, {HALF_NAMES[task.carriedFrom.half].toLowerCase()}.
           </p>
         )}
-        {end && (halves > 1 || late) && (
+        {end && !task?.done && (halves > 1 || late) && (
           <p className="ends" data-late={late || undefined}>
             Acaba {weekdayShort(end.day)}, {chipDate(end.day)}, {end.half === 0 ? 'de manhã' : 'à tarde'}.
             {late && ' Passa da data limite.'}
@@ -158,18 +203,35 @@ export function TaskDialog({
 
         <textarea aria-label="Notas" placeholder="Notas" rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} />
 
-        <div className="line actions">
-          {task && (
-            <>
-              <button type="button" className="danger" aria-label="Apagar" onClick={() => onDelete(task)}><Trash /></button>
-              <button type="button" className="quiet-icon" aria-label="Duplicar" disabled={!draft.title} onClick={() => onDuplicate(draft)}><Copy /></button>
-              <button type="button" className="complete" disabled={!title.trim() || saving} onClick={() => void save(!task.done)}>
-                <Check /> {task.done ? 'Reabrir' : 'Concluir'}
-              </button>
-            </>
-          )}
-          <button className="primary" disabled={!title.trim() || saving}>{copy ? 'Guardar cópia' : 'Guardar'}</button>
-        </div>
+        {asking ? (
+          <div className="ask" role="group" aria-label={asking === 'save' ? 'Guardar' : 'Apagar'}>
+            <p>{asking === 'save' ? 'Guardar as alterações:' : 'Apagar:'}</p>
+            <div className="line actions">
+              {(['one', 'following'] as const).map((scope) => (
+                <button key={scope} type="button" className={asking === 'delete' ? 'danger' : scope === 'one' ? 'primary' : 'secondary'}
+                  disabled={saving}
+                  onClick={() => (asking === 'delete' ? onDelete(task!, scope) : void save(undefined, scope))}>
+                  {scope === 'one' ? 'Só desta vez' : 'Esta e as seguintes'}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="line actions">
+            {task && (
+              <>
+                <button type="button" className="danger" aria-label="Apagar"
+                  onClick={() => (repeats && !task.done ? setAsking('delete') : onDelete(task, 'one'))}><Trash /></button>
+                <button type="button" className="quiet-icon" aria-label="Duplicar" disabled={!draft.title}
+                  onClick={() => onDuplicate({ ...draft, repeat: null })}><Copy /></button>
+                <button type="button" className="complete" disabled={!draft.title || saving} onClick={() => void save(!task.done)}>
+                  <Check /> {task.done ? 'Reabrir' : 'Concluir'}
+                </button>
+              </>
+            )}
+            <button className="primary" disabled={!draft.title || saving}>{copy ? 'Guardar cópia' : 'Guardar'}</button>
+          </div>
+        )}
       </form>
     </Dialog>
   )
