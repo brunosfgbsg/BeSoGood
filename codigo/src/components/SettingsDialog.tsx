@@ -54,7 +54,7 @@ export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
   }
 
   return (
-    <Dialog title="Definições" onClose={onClose} closeOnOutside={!writing}>
+    <Dialog title="Definições" onClose={onClose} onOutside={!writing ? onClose : undefined}>
       <section className="group">
         <h3 id="theme">Aspeto</h3>
         <div className="segments" role="radiogroup" aria-labelledby="theme">

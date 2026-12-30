@@ -3,12 +3,12 @@ import { useEffect, useRef } from 'react'
 interface Props {
   title: string
   onClose: () => void
-  /** Fecha ao tocar fora. Só para janelas onde não se perde nada do que foi escrito. */
-  closeOnOutside?: boolean
+  /** Ao tocar fora da janela. */
+  onOutside?: () => void
   children: React.ReactNode
 }
 
-export function Dialog({ title, onClose, closeOnOutside, children }: Props) {
+export function Dialog({ title, onClose, onOutside, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOutside = useRef(false)
   const isOutside = (e: React.MouseEvent) => {
@@ -29,7 +29,7 @@ export function Dialog({ title, onClose, closeOnOutside, children }: Props) {
         startedOutside.current = isOutside(e)
       }}
       onClick={(e) => {
-        if (closeOnOutside && startedOutside.current && isOutside(e)) onClose()
+        if (startedOutside.current && isOutside(e)) onOutside?.()
       }}
       onCancel={(e) => {
         e.preventDefault()

@@ -123,6 +123,20 @@ export function App() {
     }
   }
 
+  const leave = async (draft: Draft) => {
+    if (!editing) return
+    if ('task' in editing) {
+      setEditing(null)
+      await change(editing.task, draft, 'Alterações guardadas')
+      return
+    }
+    const task = createTask(draft)
+    if (!(await save([task]))) return
+    void navigator.storage?.persist?.()
+    setEditing(null)
+    notify('Tarefa criada', () => void save([changeTask(task, { deleted: true })]))
+  }
+
   const remove = async (task: Task) => {
     setEditing(null)
     await change(task, { deleted: true }, 'Tarefa apagada')
@@ -220,6 +234,7 @@ export function App() {
           suggestedDay={day >= now ? day : now}
           onClose={() => setEditing(null)}
           onSave={submit}
+          onLeave={leave}
           onDelete={remove}
         />
       )}

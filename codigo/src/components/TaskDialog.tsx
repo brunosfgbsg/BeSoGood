@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { longDate, shortDate, type Day } from '../lib/days'
 import {
   durationLabel, endOf, endsAfterDeadline, HALF_HOURS, HALF_NAMES, MAX_HALVES,
@@ -14,10 +14,12 @@ interface Props {
   onClose: () => void
   /** `done` só vem quando se conclui ou reabre a tarefa. */
   onSave: (draft: Draft, done?: boolean) => Promise<void>
+  /** Guarda o que ficou escrito ao tocar fora da janela, com a possibilidade de anular. */
+  onLeave: (draft: Draft) => Promise<void>
   onDelete: (task: Task) => void
 }
 
-export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave, onDelete }: Props) {
+export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave, onLeave, onDelete }: Props) {
   const [title, setTitle] = useState(task?.title ?? '')
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [deadline, setDeadline] = useState<Day | null>(task?.deadline ?? null)
@@ -34,8 +36,28 @@ export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave
     setSaving(false)
   }
 
+  const titleInput = useRef<HTMLInputElement>(null)
+  const leave = async () => {
+    if (saving) return
+    // Uma tarefa que já existe não fica sem título.
+    const draft = { title: title.trim() || (task?.title ?? ''), notes: notes.trim(), deadline, start, halves }
+    if (!draft.title) {
+      if (draft.notes) titleInput.current?.focus()
+      else onClose()
+      return
+    }
+    const before = task && { title: task.title, notes: task.notes, deadline: task.deadline, start: task.start && { day: task.start.day, half: task.start.half }, halves: task.halves }
+    if (before && JSON.stringify(before) === JSON.stringify({ ...draft, start: start && { day: start.day, half: start.half } })) {
+      onClose()
+      return
+    }
+    setSaving(true)
+    await onLeave(draft)
+    setSaving(false)
+  }
+
   return (
-    <Dialog title={task ? 'Editar tarefa' : 'Nova tarefa'} onClose={onClose}>
+    <Dialog title={task ? 'Editar tarefa' : 'Nova tarefa'} onClose={onClose} onOutside={() => void leave()}>
       <form onSubmit={(e) => {
         e.preventDefault()
         void save()
@@ -50,7 +72,7 @@ export function TaskDialog({ task, start: initial, suggestedDay, onClose, onSave
         )}
         <label className="field">
           O que há para fazer
-          <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!task}
+          <input ref={titleInput} value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!task}
             required enterKeyHint="done" autoComplete="off" />
         </label>
 

@@ -101,6 +101,34 @@ try {
     await page.getByRole('button', { name: 'Fechar' }).click()
     await page.setViewportSize({ width: 466, height: 678 })
 
+    // Tocar fora: sem mudanças fecha; com mudanças guarda, e pode-se anular
+    const outside = async () => {
+      await page.touchscreen.tap(430, 300)
+      await page.locator('dialog').waitFor({ state: 'detached' })
+    }
+    const notice = (text) => page.locator('.toast', { hasText: text })
+    await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
+    await outside()
+    assert.equal(await notice('Alterações guardadas').count(), 0)
+    await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
+    await page.getByLabel('O que há para fazer').fill('Outro nome')
+    await outside()
+    await page.locator('.day .body', { hasText: 'Outro nome' }).first().waitFor()
+    await notice('Alterações guardadas').getByRole('button', { name: 'Anular' }).click()
+    await page.locator('.day .body', { hasText: 'Orçamento da obra' }).first().waitFor()
+    await page.locator('.half .add').first().click()
+    await outside()
+    await page.locator('.half .add').first().click()
+    await page.getByLabel('Notas').fill('Sem título')
+    await page.touchscreen.tap(430, 300)
+    await page.waitForTimeout(200)
+    assert.equal(await page.getByLabel('Notas').inputValue(), 'Sem título', 'não perde as notas')
+    await page.getByLabel('O que há para fazer').fill('Criada ao tocar fora')
+    await outside()
+    await page.locator('.day .body', { hasText: 'Criada ao tocar fora' }).waitFor()
+    await notice('Tarefa criada').getByRole('button', { name: 'Anular' }).click()
+    await page.locator('.day .body', { hasText: 'Criada ao tocar fora' }).waitFor({ state: 'detached' })
+
     // Concluir e apagar na janela, sem deslizar
     await page.evaluate(() => scrollTo(0, 0))
     await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
