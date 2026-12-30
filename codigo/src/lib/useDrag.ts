@@ -85,3 +85,5 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
 
   return { area, drag, handle, isDragging }
 }
+
+export type Handle = ReturnType<typeof useDrag>['handle']

@@ -37,7 +37,7 @@ async function open(options, name) {
   if (shots) await page.screenshot({ path: `${shots}/w-${name}.png` })
   return { context, page }
 }
-const cell = (page, day, half) => page.locator(`[data-drop="${day.length > 2 ? day : `2026-12-${day}`}-${half}"]`)
+const cell = (page, day, half) => page.locator(`.week-page [data-drop="${day.length > 2 ? day : `2026-12-${day}`}-${half}"]`)
 const block = (page, where, title) => where.locator('.block', { hasText: title })
 const center = async (locator) => {
   const b = await locator.boundingBox()
@@ -66,10 +66,10 @@ try {
   await block(page, cell(page, '29', 0), 'Ligar').waitFor()
 
   // Da lista para um dia, e de volta
-  await drag(page.locator('.tray .block', { hasText: 'Renovar' }), cell(page, '30', 1))
+  await drag(page.locator('.week-page .tray .block', { hasText: 'Renovar' }), cell(page, '30', 1))
   await block(page, cell(page, '30', 1), 'Renovar').waitFor()
-  await drag(block(page, cell(page, '30', 1), 'Renovar'), page.locator('.tray h2'))
-  await page.locator('.tray .block', { hasText: 'Renovar' }).waitFor()
+  await drag(block(page, cell(page, '30', 1), 'Renovar'), page.locator('.week-page .tray h2'))
+  await page.locator('.week-page .tray .block', { hasText: 'Renovar' }).waitFor()
 
   // Tocar continua a abrir; tocar num meio dia vazio escreve lá
   await block(page, cell(page, '29', 0), 'Ligar').click()

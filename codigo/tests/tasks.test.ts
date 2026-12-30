@@ -63,6 +63,10 @@ test('estado conforme o dia e a hora', () => {
   expect(statusOf(task, '2026-12-30', 13)).toBe('late')
   expect(statusOf({ ...task, done: true }, '2026-12-31', 9)).toBe('done')
   expect(statusOf({ ...task, deadline: '2026-12-28' }, '2026-12-29', 9)).toBe('late')
+  // Com data limite, só fica atrasada quando ela passa
+  const limited = { ...task, deadline: '2026-12-31' }
+  expect(statusOf(limited, '2026-12-31', 23)).toBe('now')
+  expect(statusOf(limited, '2027-01-01', 0)).toBe('late')
   expect(statusOf(createTask(draft({ deadline: '2026-12-29' })), '2026-12-29', 20)).toBe('unplanned')
   // De sexta à tarde a segunda de manhã, continua em execução no fim de semana
   expect(statusOf(createTask(draft({ start: at('2027-01-08', 1), halves: 2 })), '2027-01-09', 12)).toBe('now')

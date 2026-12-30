@@ -90,19 +90,63 @@ try {
       const page_ = page.locator('.page').filter({ visible: true })
       for (const scroll of [0, 300]) {
         await page.evaluate((y) => scrollTo(0, y), scroll)
-        for (const item of [page_.locator('.sync-note'), page_.locator('.settings')]) {
-          const box = await item.boundingBox()
-          assert.ok(box.x + box.width <= 530 && box.y >= 0 && box.y + box.height <= 90, `ao alto, ${name}: ${JSON.stringify(box)}`)
-        }
+        const box = await page_.locator('.sync-note').boundingBox()
+        assert.ok(box.x + box.width <= 530 && box.y >= 0 && box.y + box.height <= 90, `ao alto, ${name}: ${JSON.stringify(box)}`)
+        // O iOS fica com os toques na faixa da hora: não pode lá haver nada que se toque
+        const touchable = await page.evaluate(() => {
+          const found = new Set()
+          for (let x = 5; x < innerWidth; x += 15) for (let y = 3; y < 82; y += 6) {
+            const hit = document.elementFromPoint(x, y)?.closest('button, input, label, a')
+            if (hit) found.add(hit.ariaLabel || hit.textContent)
+          }
+          return [...found]
+        })
+        assert.deepEqual(touchable, [], `ao alto, ${name}: por baixo da faixa da hora`)
       }
       await page.evaluate(() => scrollTo(0, 0))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ao alto, ${name}: sai do ecrã`)
       if (shots) await page.screenshot({ path: `${shots}/duo-ao-alto-${name.replace(' ', '-')}-${colorScheme}.png` })
     }
-    await page.locator('.list-page .settings').click()
+    await tab('Definições').click()
     assert.ok((await page.locator('dialog').boundingBox()).y >= 82)
     await page.getByRole('button', { name: 'Fechar' }).click()
+
+    // Arrastar com o dedo as que estão por planear, no dia e na semana
+    const finger = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point[0], y: point[1] }] : [] })
+    const middle = async (locator) => {
+      const b = await locator.boundingBox()
+      return [b.x + b.width / 2, b.y + b.height / 2]
+    }
+    const drag = async (from, to, name) => {
+      const [a, b] = [await middle(from), await middle(to)]
+      await finger('touchStart', a)
+      await page.waitForTimeout(400)
+      for (let i = 1; i <= 6; i++) await finger('touchMove', a.map((v, k) => v + ((b[k] - v) * i) / 6))
+      if (shots && name) await page.screenshot({ path: `${shots}/duo-arrastar-${name}-${colorScheme}.png` })
+      await finger('touchEnd')
+      await page.waitForTimeout(150)
+    }
+    const waiting = page.locator('.tray:visible .block', { hasText: 'Renovar' })
     await tab('Dia').click()
+    const halves = page.locator('.day [data-drop]')
+    await drag(waiting, halves.nth(0), 'dia')
+    await page.getByText('Passou para quarta-feira, 30 de dezembro, manhã').waitFor()
+    const renew = (half) => halves.nth(half).locator('.body', { hasText: 'Renovar' })
+    await drag(renew(0), halves.nth(1))
+    await renew(1).waitFor()
+    await drag(renew(1), page.locator('.day .tray h2'))
+    await waiting.waitFor()
+    await tab('Semana').click()
+    await drag(waiting, page.locator('[data-drop="2027-01-01-0"]'), 'semana')
+    await page.getByText('Passou para sexta-feira, 1 de janeiro, manhã').waitFor()
+    await page.getByRole('button', { name: 'Anular' }).click()
+    await waiting.waitFor()
+    // O calendário faz as vezes do mês, que está na faixa
+    await page.locator('.week-page .pick-day input').fill('2027-01-13')
+    await page.getByText('11 jan a 17 jan 2027').waitFor()
+    await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
+    await tab('Dia').click()
+    await page.locator('.day .week button').nth(2).click()
     await fold(CLOSED, { ...COLUMN, right: 0, left: 84 })
     await check('esquerda', 'left')
     // iPhone normal deitado: os dois lados iguais

@@ -77,6 +77,7 @@ export function endsAfterDeadline(task: Pick<Task, 'start' | 'halves' | 'deadlin
   return !!end && !!task.deadline && end.day > task.deadline
 }
 
+/** O dia planeado (ou, sem ele, a data limite) já passou e ainda não está feita. */
 export function isOverdue(task: Task, now: Day): boolean {
   if (task.done || task.deleted) return false
   const end = endOf(task)
@@ -91,12 +92,13 @@ const ENDS = [13, 18] as const
 /** Em que ponto está uma tarefa, a esta hora: conta o meio dia em que começa e aquele em que acaba. */
 export function statusOf(task: Task, day: Day, hour: number): Status {
   if (task.done) return 'done'
+  // Com data limite, é ela que conta; sem ela, conta o fim do bloco planeado.
   if (task.deadline && task.deadline < day) return 'late'
   const end = endOf(task)
   if (!task.start || !end) return 'unplanned'
   const passed = (slot: Slot, hours: readonly [number, number]) =>
     slot.day < day || (slot.day === day && hour >= hours[slot.half])
-  if (passed(end, ENDS)) return 'late'
+  if (!task.deadline && passed(end, ENDS)) return 'late'
   return passed(task.start, STARTS) ? 'now' : 'next'
 }
 

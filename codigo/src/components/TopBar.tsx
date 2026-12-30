@@ -1,6 +1,6 @@
 import { monthYear, type Day } from '../lib/days'
 import type { SyncStatus } from '../lib/useSync'
-import { Settings } from './icons'
+import { Calendar, Settings } from './icons'
 import { SyncNote } from './SyncNote'
 
 export type View = 'day' | 'week' | 'tasks'
@@ -13,18 +13,30 @@ export interface TopBarProps {
   onSettings: () => void
 }
 
+const DayInput = ({ day, onDay }: Pick<TopBarProps, 'day' | 'onDay'>) => (
+  <input
+    type="date"
+    aria-label="Ir para o dia"
+    value={day}
+    onClick={(e) => e.currentTarget.showPicker?.()}
+    onChange={(e) => e.target.value && onDay(e.target.value)}
+  />
+)
+
+/** No iPhone Duo ao alto, o mês está na faixa da hora, onde não se pode tocar. Este botão faz as vezes dele. */
+export const PickDay = (props: Pick<TopBarProps, 'day' | 'onDay'>) => (
+  <label className="icon pick-day">
+    <Calendar />
+    <DayInput {...props} />
+  </label>
+)
+
 export function TopBar({ view, day, onDay, onView, sync, onSettings }: TopBarProps & { view: 'day' | 'week' }) {
   return (
     <div className="bar">
       <label className="month">
         {monthYear(day)}
-        <input
-          type="date"
-          aria-label="Ir para o dia"
-          value={day}
-          onClick={(e) => e.currentTarget.showPicker?.()}
-          onChange={(e) => e.target.value && onDay(e.target.value)}
-        />
+        <DayInput day={day} onDay={onDay} />
       </label>
       <SyncNote sync={sync} onSettings={onSettings} />
       {/* No iPhone, os separadores de baixo fazem este papel. */}

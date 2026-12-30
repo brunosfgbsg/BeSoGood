@@ -1,6 +1,9 @@
 import { shortDate, weekdayShort, type Day } from '../lib/days'
 import { durationLabel, endsAfterDeadline, HALF_NAMES, isOverdue, type Status, type Task } from '../lib/tasks'
+import type { Handle } from '../lib/useDrag'
 import { Check } from './icons'
+
+interface DragProps { dragged?: boolean; handle?: ReturnType<Handle> }
 
 export interface TaskActions {
   onOpen: (task: Task) => void
@@ -8,7 +11,7 @@ export interface TaskActions {
   status: (task: Task) => Status
 }
 
-interface Props extends TaskActions {
+interface Props extends TaskActions, DragProps {
   task: Task
   now: Day
   /** Em que meio dia da tarefa estamos, quando ela ocupa vários. */
@@ -18,10 +21,11 @@ interface Props extends TaskActions {
   children?: React.ReactNode
 }
 
-export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, children }: Props) {
+export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, dragged, handle, children }: Props) {
   const late = !task.done && !!task.deadline && (task.deadline < now || endsAfterDeadline(task))
   return (
-    <li className="task" data-status={status(task)} data-done={task.done || undefined}>
+    <li className="task" data-status={status(task)} data-done={task.done || undefined}
+      data-dragged={dragged || undefined}>
       <button
         className="tick"
         role="checkbox"
@@ -31,7 +35,7 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
       >
         <span>{task.done && <Check />}</span>
       </button>
-      <button className="body" onClick={() => onOpen(task)}>
+      <button className="body" onClick={() => onOpen(task)} {...handle}>
         <span className="title">{task.title}</span>
         <span className="meta">
           {showStart && task.start && (

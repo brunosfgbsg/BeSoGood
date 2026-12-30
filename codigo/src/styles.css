@@ -73,8 +73,8 @@ h1, h2, .number, .month { font-family: 'Barlow Condensed', Barlow, sans-serif; f
 .bar { justify-content: space-between; }
 .month { position: relative; font-size: 1.2rem; font-weight: 500; color: var(--soft); padding: .55rem 0; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: .3em; }
 .month::first-letter { text-transform: uppercase; }
-.month input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
-.month:focus-within { outline: 3px solid var(--focus); }
+:is(.month, .pick-day) input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
+:is(.month, .pick-day):focus-within { outline: 3px solid var(--focus); }
 .sync-note { min-height: 2.75rem; margin: 0 auto 0 .9rem; text-align: left; font-size: .875rem; line-height: 1.15; color: var(--soft); }
 .sync-note[data-failed] { color: var(--red); font-weight: 500; }
 .icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
@@ -130,7 +130,7 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .lists [aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
 
 /* Semana. No iPhone, cada dia é uma linha com a manhã e a tarde lado a lado. */
-.segments.switch, .tray { display: none; }
+.segments.switch, .tray, .pick-day { display: none; }
 .switch button { padding: .45rem 1.1rem; font-weight: 500; }
 .switch [aria-pressed='true'] { background: var(--fill); color: var(--on-fill); }
 .week-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
@@ -166,6 +166,14 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .block[data-position='whole'] { position: absolute; z-index: 1; inset: 3px calc(-100% + 2px) 3px 3px; }
 .block[data-before] { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .block[data-after] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.tray { margin-top: 1.2rem; padding: .6rem; border-radius: .5rem; border: 1.5px dashed var(--border); }
+.tray h2 { font-size: 1.3rem; margin-bottom: .5rem; }
+.tray > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.tray .block { flex: 0 1 14rem; min-height: 3.2rem; margin: 0; border-radius: .4rem; }
+.tray .add { width: auto; border: 0; min-height: 3.2rem; padding: 0 .6rem; }
+.half[data-over] { background: var(--tint); box-shadow: 0 0 0 .5rem var(--tint), 0 0 0 calc(.5rem + 2px) var(--focus); border-radius: .2rem; }
+.day-area .body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.task[data-dragged] { opacity: .4; }
 .ghost { position: fixed; z-index: 5; max-width: 12rem; padding: .5rem .7rem; border-radius: .4rem; background: var(--fill); color: var(--on-fill); font-weight: 500; transform: translate(-50%, -120%) rotate(-2deg); pointer-events: none; box-shadow: 0 6px 18px #0005; }
 
 /* Separadores e avisos */
@@ -271,11 +279,7 @@ textarea { resize: vertical; display: block; }
   .block[data-after] { margin-right: -3px; }
   .block { cursor: grab; }
   .week-area[data-dragging] * { cursor: grabbing; }
-  .tray { display: block; margin-top: 1.2rem; padding: .6rem; border-radius: .5rem; border: 1.5px dashed var(--border); }
-  .tray h2 { font-size: 1.3rem; margin-bottom: .5rem; }
-  .tray > div { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .tray .block { flex: 0 1 14rem; min-height: 3.2rem; margin: 0; border-radius: .4rem; }
-  .tray .add { width: auto; border: 0; min-height: 3.2rem; padding: 0 .6rem; }
+  .week-page .tray { display: block; }
   .tabs { display: none; }
   .notices { bottom: 2rem; }
   dialog { margin: auto; border-radius: 1rem; }
@@ -337,12 +341,21 @@ textarea { resize: vertical; display: block; }
 }
 
 /* iPhone Duo aberto ao alto: a hora e a bateria ficam à direita, numa faixa em cima.
-   O cabeçalho da página sobe para essa faixa e fica lá quando a página desliza. */
+   O título e o estado da sincronização sobem para essa faixa e ficam lá quando a página desliza.
+   O iOS fica com os toques nessa faixa, por isso nela só há texto: o dia escolhe-se no
+   calendário ao lado das setas, e as definições vão para o pé dos separadores. */
 [data-strip], [data-strip] body { background: var(--paper); }
 [data-strip] .cover { padding-top: 0; padding-bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
 [data-strip] .page { min-height: calc(100dvh - 4.4rem - env(safe-area-inset-bottom)); padding-top: 0; }
 [data-strip] .bar { position: sticky; z-index: 3; top: 0; height: calc(env(safe-area-inset-top) + 6px); margin: 0 -1rem .3rem; padding: 14px 156px 0 1rem; background: var(--paper); }
 [data-strip] .list-page .bar { margin: 0 0 .3rem; padding-left: 0; padding-right: 140px; }
+[data-strip] .bar > * { pointer-events: none; }
+[data-strip] .bar .settings { display: none; }
+[data-strip] .month { text-decoration: none; }
+[data-strip] .month input { display: none; }
+[data-strip] .pick-day { display: grid; }
+[data-strip] .tray { display: block; }
+[data-strip] .tabs .settings { display: grid; flex: none; align-self: center; color: var(--soft); }
 [data-strip] .tabs { gap: .5rem; padding: .4rem 1rem calc(.2rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
 [data-strip] .tabs button:not(.settings) { height: 3.4rem; color: var(--ink); border-radius: .5rem; }
 [data-strip] .tabs button[aria-current] { background: var(--fill); color: var(--on-fill); box-shadow: none; }
@@ -350,3 +363,5 @@ textarea { resize: vertical; display: block; }
 [data-strip] [aria-current] .count { background: var(--on-fill); color: var(--fill); }
 [data-strip] dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 1rem); }
 [data-strip]:not([data-theme='dark']) .cover::before { content: ''; position: fixed; z-index: 4; top: 20px; right: 14px; width: 122px; height: 56px; border-radius: 28px; background: var(--fill); }
+/* As linhas da semana ficam um pouco mais baixas, para as tarefas por planear caberem por baixo. */
+[data-strip] .wday { min-height: 3.95rem; }

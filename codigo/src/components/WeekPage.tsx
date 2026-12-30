@@ -1,12 +1,13 @@
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
-  durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES, startFor, unplanned,
+  durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES,
   type Entry, type Half, type Slot, type Status, type Task,
 } from '../lib/tasks'
 import { useDrag } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
 import { Check, Next, Plus, Previous } from './icons'
-import { TopBar, type TopBarProps } from './TopBar'
+import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import { drop, Ghost, Tray, zoneOf, type Move } from './Tray'
 
 interface Props extends TopBarProps {
   tasks: Task[]
@@ -14,29 +15,17 @@ interface Props extends TopBarProps {
   onOpen: (task: Task) => void
   status: (task: Task) => Status
   onAdd: (start: Slot | null) => void
-  onMove: (task: Task, start: Slot | null) => void
+  onMove: Move
 }
 
 const HALVES: Half[] = [0, 1]
-const UNPLANNED = 'unplanned'
 
 export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: Props) {
   const { day, onDay, onView } = bar
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
-  const waiting = unplanned(tasks)
 
-  const { area, drag, handle, isDragging } = useDrag((dragged, part, zone) => {
-    const task = tasks.find((t) => t.id === dragged.id)
-    if (!task) return
-    if (zone === UNPLANNED) {
-      if (task.start) onMove(task, null)
-      return
-    }
-    const target: Slot = { day: zone.slice(0, 10), half: zone.endsWith('1') ? 1 : 0 }
-    const start = startFor(task.halves, part, target)
-    if (start.day !== task.start?.day || start.half !== task.start.half) onMove(task, start)
-  })
+  const { area, drag, handle, isDragging } = useDrag((task, part, zone) => drop(tasks, onMove, task, part, zone))
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction * 7)))
 
   const block = ({ task, part }: Entry, position: string, last = part) => {
@@ -74,6 +63,7 @@ export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: 
             : <button onClick={() => onDay(now)}>Voltar a esta semana</button>}
         </h1>
         <div className="arrows">
+          <PickDay day={day} onDay={onDay} />
           <button className="icon" aria-label="Semana anterior" onClick={() => onDay(addDays(day, -7))}><Previous /></button>
           <button className="icon" aria-label="Semana seguinte" onClick={() => onDay(addDays(day, 7))}><Next /></button>
         </div>
@@ -102,7 +92,7 @@ export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: 
                 </button>
                 {[morning, afternoon].map((entries, i) => {
                   const half = HALVES[i]
-                  const zone = `${d}-${half}`
+                  const zone = zoneOf({ day: d, half })
                   const pending = entries.filter((e) => !e.task.done).length
                   return (
                     <div key={half} className="cell" data-half={half} data-drop={zone}
@@ -121,18 +111,10 @@ export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: 
           })}
         </div>
 
-        <section className="tray" data-drop={UNPLANNED} data-over={drag?.over === UNPLANNED || undefined}>
-          <h2>Por planear</h2>
-          <div>
-            {waiting.map((task) => block({ task, part: 1 }, 'tray', task.halves))}
-            <button className="add" onClick={() => onAdd(null)}><Plus /> Escrever tarefa</button>
-          </div>
-        </section>
+        <Tray tasks={tasks} now={now} drag={drag} handle={handle} onOpen={onOpen} onAdd={() => onAdd(null)} />
       </div>
 
-      {drag && (
-        <div className="ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">{drag.task.title}</div>
-      )}
+      <Ghost drag={drag} />
     </section>
   )
 }
