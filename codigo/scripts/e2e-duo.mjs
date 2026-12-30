@@ -19,6 +19,7 @@ const backup = JSON.stringify({ format: 'besogood', version: 1, tasks: [
 ] })
 const CLOSED = { width: 466, height: 678 }
 const OPEN = { width: 951, height: 669 }
+const TALL = { width: 669, height: 951 }
 const COLUMN = { top: 0, right: 84, bottom: 34, left: 0 }
 const STATUS = 174 // altura ocupada pela câmara, hora e bateria
 
@@ -81,16 +82,37 @@ try {
     assert.equal(await tab('Por planear').isVisible(), false)
     await tab('Dia').click()
     await check('aberto-dia')
-    // Aberto e ao alto, os indicadores ficam em cima: volta tudo ao normal
-    await fold({ width: 669, height: 951 }, { top: 82, right: 0, bottom: 34, left: 0 })
+    // Aberto e ao alto, os indicadores ficam em cima, à direita: o cabeçalho partilha essa faixa
+    await fold(TALL, { top: 82, right: 0, bottom: 34, left: 0 })
     assert.equal(await page.evaluate(() => document.documentElement.dataset.side), undefined)
-    assert.equal(await tab('Definições').isVisible(), false)
-    if (shots) await page.screenshot({ path: `${shots}/duo-aberto-ao-alto-${colorScheme}.png` })
+    for (const name of ['Dia', 'Semana', 'Por planear']) {
+      await tab(name).click()
+      const page_ = page.locator('.page').filter({ visible: true })
+      for (const scroll of [0, 300]) {
+        await page.evaluate((y) => scrollTo(0, y), scroll)
+        for (const item of [page_.locator('.sync-note'), page_.locator('.settings')]) {
+          const box = await item.boundingBox()
+          assert.ok(box.x + box.width <= 530 && box.y >= 0 && box.y + box.height <= 90, `ao alto, ${name}: ${JSON.stringify(box)}`)
+        }
+      }
+      await page.evaluate(() => scrollTo(0, 0))
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ao alto, ${name}: sai do ecrã`)
+      if (shots) await page.screenshot({ path: `${shots}/duo-ao-alto-${name.replace(' ', '-')}-${colorScheme}.png` })
+    }
+    await page.locator('.unplanned .settings').click()
+    assert.ok((await page.locator('dialog').boundingBox()).y >= 82)
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await tab('Dia').click()
     await fold(CLOSED, { ...COLUMN, right: 0, left: 84 })
     await check('esquerda', 'left')
     // iPhone normal deitado: os dois lados iguais
     await fold({ width: 740, height: 390 }, { top: 0, right: 59, bottom: 21, left: 59 })
     assert.equal(await page.evaluate(() => document.documentElement.dataset.side), undefined)
+    // iPhone normal ao alto: a faixa de cima não chega para o cabeçalho
+    await fold({ width: 390, height: 844 }, { top: 62, right: 0, bottom: 34, left: 0 })
+    assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-strip')), false)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'iPhone normal: sai do ecrã')
+    if (shots) await page.screenshot({ path: `${shots}/duo-iphone-normal-${colorScheme}.png` })
     await context.close()
   }
   assert.deepEqual(errors, [])

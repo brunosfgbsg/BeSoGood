@@ -124,7 +124,7 @@ export function App() {
     day,
     onDay: setDay,
     onView: show,
-    attention: !!sync.error && sync.error.reason !== 'offline',
+    sync,
     onSettings: () => setSettingsOpen(true),
   }
 
@@ -139,7 +139,7 @@ export function App() {
           onAdd={(start) => setEditing({ start })}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <UnplannedPage {...actions} tasks={tasks} now={now} onAdd={() => setEditing({ start: null })} />
+        <UnplannedPage {...actions} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
@@ -167,7 +167,7 @@ export function App() {
           {unplanned(tasks).length > 0 && <span className="count">{unplanned(tasks).length}</span>}
         </button>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
-        <SettingsButton attention={bar.attention} onSettings={bar.onSettings} />
+        <SettingsButton sync={sync} onSettings={bar.onSettings} />
       </nav>
 
       <div className="notices" role="status">

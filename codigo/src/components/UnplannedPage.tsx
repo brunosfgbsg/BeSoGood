@@ -1,20 +1,26 @@
 import type { Day } from '../lib/days'
 import { unplanned, unplannedDone, type Task } from '../lib/tasks'
 import { Plus } from './icons'
+import { SyncNote } from './SyncNote'
 import { TaskRow, type TaskActions } from './TaskRow'
+import { SettingsButton, type TopBarProps } from './TopBar'
 
-interface Props extends TaskActions {
+interface Props extends TaskActions, Pick<TopBarProps, 'sync' | 'onSettings'> {
   tasks: Task[]
   now: Day
   onAdd: () => void
 }
 
-export function UnplannedPage({ tasks, now, onAdd, ...actions }: Props) {
+export function UnplannedPage({ tasks, now, onAdd, sync, onSettings, ...actions }: Props) {
   const pending = unplanned(tasks)
   const done = unplannedDone(tasks)
   return (
     <section className="page unplanned" aria-label="Por planear">
-      <h1>Por planear</h1>
+      <div className="bar">
+        <h1>Por planear</h1>
+        <SyncNote sync={sync} onSettings={onSettings} />
+        <SettingsButton sync={sync} onSettings={onSettings} />
+      </div>
       {pending.length === 0 && (
         <p className="empty">Escreve aqui o que tens para fazer e escolhe o dia mais tarde.</p>
       )}

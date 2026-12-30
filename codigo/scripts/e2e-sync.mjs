@@ -36,6 +36,7 @@ const link = async (page, token, password) => {
   await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Ligar', exact: true }).click()
 }
+const note = (page, text) => page.locator('.sync-note', { hasText: text }).filter({ visible: true }).waitFor()
 const shown = (page, title) => page.locator('.day .title', { hasText: title }).waitFor()
 
 try {
@@ -45,6 +46,7 @@ try {
   await add(phone.page, 'Escrita no iPhone')
   await add(mac.page, 'Escrita no Mac')
 
+  await note(phone.page, 'Só neste dispositivo')
   await settings(phone.page)
   if (shots) await phone.page.locator('dialog').screenshot({ path: `${shots}/s1-ligar.png` })
   await link(phone.page, 'github_pat_a', 'curta')
@@ -57,6 +59,7 @@ try {
   if (shots) await phone.page.screenshot({ path: `${shots}/s2-ligado.png` })
   await close(phone.page)
   assert.ok(!github.file.includes('iPhone'))
+  await note(phone.page, /^Sincronizado$/)
 
   await settings(mac.page)
   await link(mac.page, 'github_pat_b', 'uma password errada')
@@ -73,6 +76,7 @@ try {
   await mac.context.unrouteAll()
   await add(phone.page, 'iPhone sem rede')
   await add(mac.page, 'Mac sem rede')
+  await note(phone.page, 'Sem rede, guardado aqui')
   await mac.page.getByRole('checkbox', { name: 'Feita: Escrita no iPhone' }).click()
   await settings(phone.page)
   await phone.page.getByText('Sem internet.').waitFor()
@@ -98,7 +102,10 @@ try {
 
   // A ligação sobrevive a fechar a app, sem pedir a password
   await phone.page.reload()
+  await note(phone.page, /^Sincronizado$/)
   await add(phone.page, 'Depois de reabrir')
+  await note(phone.page, 'A sincronizar…')
+  await note(phone.page, /^Sincronizado$/)
   await assertSoon(async () => {
     await settings(mac.page)
     await mac.page.getByRole('button', { name: 'Sincronizar agora' }).click()
@@ -111,6 +118,7 @@ try {
   delete github.tokens.github_pat_a
   await add(phone.page, 'Com a chave cancelada')
   await phone.page.getByRole('button', { name: 'Definições: a sincronização precisa de atenção' }).waitFor()
+  await note(phone.page, 'Sincronização com erro')
   await settings(phone.page)
   await phone.page.getByText('não é válida ou caducou').waitFor()
   if (shots) await phone.page.screenshot({ path: `${shots}/s3-erro.png` })

@@ -68,6 +68,8 @@ h1, h2, .number, .month { font-family: 'Barlow Condensed', Barlow, sans-serif; f
 .month::first-letter { text-transform: uppercase; }
 .month input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 1rem; }
 .month:focus-within { outline: 3px solid var(--focus); }
+.sync-note { min-height: 2.75rem; margin: 0 auto 0 .9rem; text-align: left; font-size: .875rem; line-height: 1.15; color: var(--soft); }
+.sync-note[data-failed] { color: var(--red); font-weight: 500; }
 .icon { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; }
 .bar .icon { margin-right: -.6rem; color: var(--soft); }
 .date { gap: .9rem; }
@@ -106,7 +108,7 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .add svg { width: 1.3rem; }
 .late-list { margin-top: 1.1rem; }
 .late-list h2 { color: var(--red); }
-.unplanned > h1 { padding: .6rem 0 .5rem; border-bottom: 2px solid var(--ink); }
+.unplanned .bar { padding: .3rem 0; border-bottom: 2px solid var(--ink); }
 .empty { padding: 1rem 0; color: var(--soft); max-width: 34ch; }
 details { margin-top: 1.5rem; }
 summary { padding: .6rem 0; color: var(--soft); cursor: pointer; }
@@ -225,6 +227,8 @@ textarea { resize: vertical; display: block; }
   .page, .cover[data-view] .page { min-height: calc(100dvh - 3rem); padding: 1.25rem 2rem 2rem; }
   .day { border-radius: .5rem 0 0 .5rem; box-shadow: inset -14px 0 14px -14px var(--fold); }
   .unplanned { border-radius: 0 .5rem .5rem 0; box-shadow: inset 14px 0 14px -14px var(--fold); }
+  /* O dia, ao lado, já tem o estado da sincronização e as definições. */
+  .unplanned :is(.sync-note, .settings) { display: none; }
   .number { font-size: 6.5rem; }
   h1 { font-size: 2.1rem; }
   .week-page { border-radius: .5rem; }
@@ -311,3 +315,18 @@ textarea { resize: vertical; display: block; }
   [data-side] .tabs button:nth-child(3) { display: none; }
   [data-side] .cover[data-view='unplanned'] .tabs button:first-child { background: var(--fill); color: var(--on-fill); font-weight: 600; }
 }
+
+/* iPhone Duo aberto ao alto: a hora e a bateria ficam à direita, numa faixa em cima.
+   O cabeçalho da página sobe para essa faixa e fica lá quando a página desliza. */
+[data-strip], [data-strip] body { background: var(--paper); }
+[data-strip] .cover { padding-top: 0; padding-bottom: calc(4.4rem + env(safe-area-inset-bottom)); }
+[data-strip] .page { min-height: calc(100dvh - 4.4rem - env(safe-area-inset-bottom)); padding-top: 0; }
+[data-strip] .bar { position: sticky; z-index: 3; top: 0; height: calc(env(safe-area-inset-top) + 6px); margin: 0 -1rem .3rem; padding: 14px 156px 0 1rem; background: var(--paper); }
+[data-strip] .unplanned .bar { margin: 0 0 .3rem; padding-left: 0; padding-right: 140px; }
+[data-strip] .tabs { gap: .5rem; padding: .4rem 1rem calc(.2rem + env(safe-area-inset-bottom)); background: var(--paper); border-top: 1px solid var(--rule); }
+[data-strip] .tabs button:not(.settings) { height: 3.4rem; color: var(--ink); border-radius: .5rem; }
+[data-strip] .tabs button[aria-current] { background: var(--fill); color: var(--on-fill); box-shadow: none; }
+[data-strip] .count { background: var(--fill); color: var(--on-fill); }
+[data-strip] [aria-current] .count { background: var(--on-fill); color: var(--fill); }
+[data-strip] dialog { max-height: calc(100dvh - env(safe-area-inset-top) - 1rem); }
+[data-strip]:not([data-theme='dark']) .cover::before { content: ''; position: fixed; z-index: 4; top: 20px; right: 14px; width: 122px; height: 56px; border-radius: 28px; background: var(--fill); }
