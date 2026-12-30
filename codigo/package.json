@@ -1,6 +1,6 @@
 {
   "name": "besogood",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "",
   "scripts": {
     "test": "vitest run",
@@ -12,8 +12,6 @@
     "publicar": "node scripts/publish.mjs"
   },
   "dependencies": {
-    "@fontsource/barlow": "^6.0.1",
-    "@fontsource/barlow-condensed": "^6.0.1",
     "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -52,6 +52,7 @@ try {
 
   await page.goto('about:blank')
   await page.goto(url)
+  await page.locator('.day .task').first().waitFor()
   assert.equal(await page.locator('.day .task').count(), 3, 'as tarefas sobrevivem a fechar a app')
 
   await page.getByRole('checkbox', { name: 'Feita: Ligar ao contabilista' }).tap()

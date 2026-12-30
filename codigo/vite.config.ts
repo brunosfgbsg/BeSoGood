@@ -33,8 +33,8 @@ export default defineConfig({
         description: 'Agenda com tarefas, online e offline',
         lang: 'pt-PT',
         display: 'standalone',
-        background_color: '#1f4a43',
-        theme_color: '#1f4a43',
+        background_color: '#e9edf2',
+        theme_color: '#e9edf2',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

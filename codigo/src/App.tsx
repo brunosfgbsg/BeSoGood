@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { DayIcon, ListIcon, WeekIcon } from './components/icons'
 import { DayPage } from './components/DayPage'
 import type { ListChoice, ListName } from './components/ListTabs'
 import { SettingsDialog } from './components/SettingsDialog'
@@ -248,16 +249,18 @@ export function App() {
       <Ghost drag={dragging.drag} />
 
       <nav className="tabs" aria-label="Páginas">
+        <div className="tab-group">
         <button aria-current={view === 'day' ? 'page' : undefined} onClick={() => show('day')}>
-          Dia
+          <DayIcon /> Dia
         </button>
         <button aria-current={view === 'week' ? 'page' : undefined} onClick={() => show('week')}>
-          Semana
+          <WeekIcon /> Semana
         </button>
         <button aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
-          Tarefas
+          <ListIcon /> Tarefas
           {lists.planned.length > 0 && <span className="count">{lists.planned.length}</span>}
         </button>
+        </div>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
         <SettingsButton sync={sync} onSettings={bar.onSettings} />
       </nav>

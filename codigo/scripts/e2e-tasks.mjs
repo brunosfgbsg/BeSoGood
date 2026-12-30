@@ -20,7 +20,7 @@ const backup = JSON.stringify({ format: 'besogood', version: 1, tasks: [
 
 try {
   for (const colorScheme of ['light', 'dark']) {
-    const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: { width: 466, height: 678 }, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+    const context = await browser.newContext({ reducedMotion: 'reduce', locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: { width: 466, height: 678 }, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
     const page = await context.newPage()
     page.setDefaultTimeout(6000)
     page.on('pageerror', (e) => errors.push(e.message))
@@ -93,6 +93,7 @@ try {
     await tab('Dia').click()
     await page.setViewportSize({ width: 466, height: 420 })
     await page.evaluate(() => scrollTo(0, 60))
+    await page.locator('.day .body', { hasText: 'Orçamento' }).first().scrollIntoViewIfNeeded()
     const before = await page.evaluate(() => scrollY)
     assert.ok(before > 0)
     await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
@@ -253,7 +254,7 @@ try {
     await context.close()
   }
   // Mac: o que ficou por fazer continua na lista e muda de bloco ao arrastar
-  const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })
+  const context = await browser.newContext({ reducedMotion: 'reduce', locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })
   const page = await context.newPage()
   page.setDefaultTimeout(6000)
   page.on('pageerror', (e) => errors.push(e.message))

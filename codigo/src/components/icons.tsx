@@ -14,6 +14,10 @@ export const Close = () => <Icon d="M6 6l12 12M18 6L6 18" />
 export const Copy = () => <Icon d="M9 9h11v11H9zM5 15H4V4h11v1" />
 export const Repeat = () => <Icon d="M17 3l3 3-3 3M4 11V9a3 3 0 013-3h13M7 21l-3-3 3-3M20 13v2a3 3 0 01-3 3H4" />
 export const Calendar = () => <Icon d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" />
+/* Separadores: um dia, sete colunas e uma lista. */
+export const DayIcon = () => <Icon d="M7 4.5h10a3 3 0 013 3v9a3 3 0 01-3 3H7a3 3 0 01-3-3v-9a3 3 0 013-3zM4 12h16M8 8.3h5M8 15.8h5" />
+export const WeekIcon = () => <Icon d="M7 4.5h10a3 3 0 013 3v9a3 3 0 01-3 3H7a3 3 0 01-3-3v-9a3 3 0 013-3zM4 9h16M9.3 9v10.5M14.7 9v10.5" />
+export const ListIcon = () => <Icon d="M3.5 6.5L5 8l3-3.2M3.5 16.5L5 18l3-3.2M12 6.8h8.5M12 16.8h8.5" />
 export const Settings = () => (
   <Icon d="M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8.5 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" />
 )
