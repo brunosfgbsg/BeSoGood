@@ -1,3 +1,4 @@
+import { seenColor } from './googleColors'
 import { addDays, startOfWeek, today, type Day } from './days'
 
 /**
@@ -22,7 +23,7 @@ export class CalendarError extends Error {
   }
 }
 
-export interface GoogleCalendar { id: string; name: string; role: string; primary: boolean }
+export interface GoogleCalendar { id: string; name: string; role: string; primary: boolean; color: string }
 /** O mínimo de um compromisso. `start` e `end` são um dia («2026-12-31»), se durar o dia todo, ou uma hora certa. */
 export interface GoogleEvent { calendar: string; title: string; start: string; end: string }
 
@@ -111,14 +112,14 @@ async function read<T>(path: string, query: [string, string][]): Promise<T[]> {
   return items
 }
 
-interface ListEntry { id: string; summary?: string; summaryOverride?: string; accessRole: string; primary?: boolean }
+interface ListEntry { id: string; summary?: string; summaryOverride?: string; accessRole: string; primary?: boolean; backgroundColor?: string }
 
 export async function readCalendars(): Promise<GoogleCalendar[]> {
   const list = await read<ListEntry>('users/me/calendarList', [
-    ['maxResults', '250'], ['fields', 'items(id,summary,summaryOverride,accessRole,primary),nextPageToken'],
+    ['maxResults', '250'], ['fields', 'items(id,summary,summaryOverride,accessRole,primary,backgroundColor),nextPageToken'],
   ])
   return list
-    .map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id, role: c.accessRole, primary: !!c.primary }))
+    .map((c) => ({ id: c.id, name: c.summaryOverride ?? c.summary ?? c.id, role: c.accessRole, primary: !!c.primary, color: seenColor(c.backgroundColor) }))
     .sort((a, b) => Number(b.primary) - Number(a.primary))
 }
 

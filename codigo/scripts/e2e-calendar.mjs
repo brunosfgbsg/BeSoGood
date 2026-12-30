@@ -16,12 +16,12 @@ const APP = 'http://localhost:4187/BeSoGood/'
 const all = (summary, start, end) => ({ summary, start: { date: start }, end: { date: end } })
 const at = (summary, day, from, to, extra) => ({ summary, start: { dateTime: `${day}T${from}:00Z` }, end: { dateTime: `${day}T${to}:00Z` }, ...extra })
 const CALENDARS = [
-  { id: 'feriados', summary: 'Feriados', accessRole: 'reader' },
-  { id: 'eu@exemplo.pt', summary: 'eu@exemplo.pt', summaryOverride: 'Pessoal', accessRole: 'owner', primary: true },
-  { id: 'trabalho', summary: 'Trabalho', accessRole: 'owner' },
-  { id: 'casa', summary: 'Casa', accessRole: 'writer' },
-  { id: 'equipa', summary: 'Equipa', accessRole: 'reader' },
-  { id: 'direcao', summary: 'Direção', accessRole: 'freeBusyReader' },
+  { id: 'feriados', summary: 'Feriados', accessRole: 'reader', backgroundColor: '#16a765' },
+  { id: 'eu@exemplo.pt', summary: 'eu@exemplo.pt', summaryOverride: 'Pessoal', accessRole: 'owner', primary: true, backgroundColor: '#9fe1e7' },
+  { id: 'trabalho', summary: 'Trabalho', accessRole: 'owner', backgroundColor: '#f83a22' },
+  { id: 'casa', summary: 'Casa', accessRole: 'writer', backgroundColor: '#cd74e6' },
+  { id: 'equipa', summary: 'Equipa', accessRole: 'reader', backgroundColor: '#fad165' },
+  { id: 'direcao', summary: 'Direção', accessRole: 'freeBusyReader', backgroundColor: '#123abc' },
 ]
 const EVENTS = {
   feriados: [all('Ano Novo', '2027-01-01', '2027-01-02')],
@@ -160,6 +160,9 @@ try {
     assert.deepEqual(await lines('2026-12-30-0'), ['T 10:00 Cliente novo', 'E 11:30 Revisão semanal', 'D 12:00 Ocupado'])
     assert.deepEqual(await page.locator('.all-day .event-title').allInnerTexts(), ['Férias da Ana', 'Ano Novo'])
     assert.equal(await page.getByText('Recusado').count(), 0)
+    // As cores são as que se veem no Google Calendar
+    const colorOf = (title) => page.locator('.event', { hasText: title }).first().locator('.cal-mark').evaluate((e) => getComputedStyle(e).backgroundColor)
+    assert.deepEqual([await colorOf('Dentista'), await colorOf('Formação'), await colorOf('Ocupado')], ['rgb(3, 155, 229)', 'rgb(213, 0, 0)', 'rgb(18, 58, 188)'])
     await shot('fechado')
     const sunday = await page.locator('.wday').last().boundingBox()
     assert.ok(sunday.y + sunday.height <= 678 - 34 + 1, `domingo acaba em ${sunday.y + sunday.height}`)

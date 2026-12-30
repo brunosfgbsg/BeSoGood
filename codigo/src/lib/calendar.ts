@@ -2,29 +2,22 @@ import { addDays, isDay, toDay, type Day } from './days'
 import type { GoogleCalendar, GoogleEvent } from './google'
 import type { Half } from './tasks'
 
-export interface Calendar extends GoogleCalendar { shown: boolean; letter: string; color: number }
+export interface Calendar extends GoogleCalendar { shown: boolean; letter: string }
 /** O que fica guardado neste dispositivo, e só nele: não entra na sincronização nem nas cópias. */
 export interface CalendarData { calendars: Calendar[]; events: GoogleEvent[]; updatedAt: number; from: Day; to: Day }
 
-/** Cores que não se confundem com as do estado das tarefas (verde, amarelo, vermelho, azul) nem com a prioridade. */
-export const COLORS = 8
-
-/** Dá a cada calendário uma letra e uma cor, e mantém as que já tinha. */
+/** Dá a cada calendário uma letra, e mantém a que já tinha: no Google, dois calendários podem ter a mesma cor. */
 export function label(found: GoogleCalendar[], before: Calendar[]): Calendar[] {
   const known = new Map(before.map((c) => [c.id, c]))
   const kept = found.flatMap((c) => known.get(c.id) ?? [])
   const letters = new Set(kept.map((c) => c.letter))
-  const colors = kept.map((c) => c.color)
   return found.map((calendar) => {
     const old = known.get(calendar.id)
     if (old) return { ...old, ...calendar }
     const options = [...calendar.name.toUpperCase().normalize('NFD').replace(/[^A-Z0-9]/g, ''), ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
     const letter = options.find((l) => !letters.has(l)) ?? options[0]
     letters.add(letter)
-    const uses = Array.from({ length: COLORS }, (_, i) => colors.filter((c) => c === i).length)
-    const color = uses.indexOf(Math.min(...uses))
-    colors.push(color)
-    return { ...calendar, shown: true, letter, color }
+    return { ...calendar, shown: true, letter }
   })
 }
 

@@ -1,11 +1,14 @@
 import { timeIn, timeRange, type Calendar, type Piece } from '../lib/calendar'
 import { longDate, type Day } from '../lib/days'
+import { inkOn, seenColor } from '../lib/googleColors'
 import type { Half } from '../lib/tasks'
 import { Dialog } from './Dialog'
 
-export const CalendarMark = ({ calendar }: { calendar: Calendar }) => (
-  <i className="cal-mark" data-color={calendar.color} aria-hidden="true">{calendar.letter}</i>
-)
+export function CalendarMark({ calendar }: { calendar: Calendar }) {
+  // Até à v0.3.1 guardava-se um número: fica cinzento até à próxima atualização.
+  const background = typeof calendar.color === 'string' ? calendar.color : seenColor(undefined)
+  return <i className="cal-mark" style={{ background, color: inkOn(background) }} aria-hidden="true">{calendar.letter}</i>
+}
 
 export interface OpenEvent { piece: Piece; calendar: Calendar; day: Day }
 
