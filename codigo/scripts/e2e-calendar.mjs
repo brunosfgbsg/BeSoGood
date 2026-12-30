@@ -1,0 +1,257 @@
+// Google Calendar a fingir, com as regras de segurança da app. Compila à parte, em dist-calendario.
+// Uso: CHROME=/caminho/do/chrome node scripts/e2e-calendar.mjs [pasta das imagens]
+import assert from 'node:assert/strict'
+import { readFileSync, rmSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { build, preview } from 'vite'
+
+const shots = process.argv[2]
+const outDir = 'dist-calendario'
+process.env.VITE_GOOGLE_CLIENT = 'cliente-de-teste'
+await build({ logLevel: 'error', build: { outDir } })
+assert.match(readFileSync(`${outDir}/index.html`, 'utf8'), /Content-Security-Policy" content="[^"]*script-src 'self' 'sha256-/)
+await preview({ build: { outDir }, preview: { port: 4187 } })
+const APP = 'http://localhost:4187/BeSoGood/'
+
+const all = (summary, start, end) => ({ summary, start: { date: start }, end: { date: end } })
+const at = (summary, day, from, to, extra) => ({ summary, start: { dateTime: `${day}T${from}:00Z` }, end: { dateTime: `${day}T${to}:00Z` }, ...extra })
+const CALENDARS = [
+  { id: 'feriados', summary: 'Feriados', accessRole: 'reader' },
+  { id: 'eu@exemplo.pt', summary: 'eu@exemplo.pt', summaryOverride: 'Pessoal', accessRole: 'owner', primary: true },
+  { id: 'trabalho', summary: 'Trabalho', accessRole: 'owner' },
+  { id: 'casa', summary: 'Casa', accessRole: 'writer' },
+  { id: 'equipa', summary: 'Equipa', accessRole: 'reader' },
+  { id: 'direcao', summary: 'Direção', accessRole: 'freeBusyReader' },
+]
+const EVENTS = {
+  feriados: [all('Ano Novo', '2027-01-01', '2027-01-02')],
+  'eu@exemplo.pt': [at('Dentista', '2026-12-29', '08:00', '08:45'), at('Ginásio', '2026-12-31', '16:00', '17:00'), at('Corrida', '2027-01-02', '10:00', '11:00'),
+    at('Recusado', '2026-12-30', '09:00', '10:00', { attendees: [{ self: true, responseStatus: 'declined' }] })],
+  trabalho: [at('Reunião de vendas', '2026-12-28', '09:30', '10:30'), at('Formação', '2026-12-29', '11:00', '16:00'), at('Cliente novo', '2026-12-30', '10:00', '11:00')],
+  casa: [at('Jantar em casa', '2026-12-30', '19:30', '21:00'), at('Almoço de família', '2027-01-01', '13:00', '15:00'), at('Cinema', '2027-01-03', '15:00', '17:00')],
+  equipa: [all('Férias da Ana', '2026-12-31', '2027-01-01'), at('Ponto de situação', '2026-12-29', '16:30', '17:00'), at('Revisão semanal', '2026-12-30', '11:30', '12:00')],
+  direcao: [at(undefined, '2026-12-28', '15:00', '16:00'), at(undefined, '2026-12-30', '12:00', '13:00')],
+}
+const google = { answer: 'ok', asked: [], calls: 0, status: 200, broken: null, scope: null }
+const task = (title, day, half, halves = 1, extra = {}) => ({
+  id: title, title, notes: '', deadline: null, start: day && { day, half }, halves, done: false, deleted: false, createdAt: 1, updatedAt: 1, ...extra,
+})
+const backup = JSON.stringify({ format: 'besogood', version: 1, tasks: [
+  task('Preparar a proposta', '2026-12-28', 0, 1, { done: true }), task('Encomendar material', '2026-12-28', 1),
+  task('Enviar as faturas', '2026-12-29', 0, 1, { done: true }), task('Orçamento da obra', '2026-12-30', 0, 2, { priority: 3 }),
+  task('Visita à obra', '2026-12-31', 0), task('Rever o contrato', '2026-12-31', 1), task('Renovar o seguro', null, 0),
+] })
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
+const problems = []
+const COLUMN = { top: 0, right: 84, bottom: 34, left: 0 }
+const SIZES = {
+  fechado: [{ width: 466, height: 678 }, COLUMN],
+  aberto: [{ width: 951, height: 669 }, COLUMN],
+  alto: [{ width: 669, height: 951 }, { top: 82, right: 0, bottom: 34, left: 0 }],
+}
+
+async function open(colorScheme, size = 'fechado') {
+  const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: SIZES[size][0], colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  await context.route('https://accounts.google.com/**', (route) => {
+    const query = new URL(route.request().url()).searchParams
+    google.asked.push(query)
+    const back = google.answer === 'ok'
+      ? { access_token: 'chave-secreta', expires_in: '3599', scope: google.scope ?? query.get('scope'), state: query.get('state') }
+      : { error: 'access_denied', state: query.get('state') }
+    return route.fulfill({ status: 302, headers: { location: `${query.get('redirect_uri')}#${new URLSearchParams(back)}` } })
+  })
+  await context.route('https://www.googleapis.com/**', (route) => {
+    google.calls++
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors })
+    const url = new URL(route.request().url())
+    const id = url.pathname.match(/calendars\/([^/]+)\/events/)?.[1]
+    const calendar = id && decodeURIComponent(id)
+    const status = calendar && calendar === google.broken ? 500 : google.status
+    if (status !== 200) return route.fulfill({ status, headers: cors, json: {} })
+    assert.equal(route.request().headers().authorization, 'Bearer chave-secreta')
+    if (!calendar) {
+      // Em duas páginas
+      const second = url.searchParams.get('pageToken')
+      return route.fulfill({ headers: cors, json: second ? { items: CALENDARS.slice(4) } : { items: CALENDARS.slice(0, 4), nextPageToken: 'b' } })
+    }
+    assert.equal(url.searchParams.getAll('eventTypes').includes('workingLocation'), false)
+    return route.fulfill({ headers: cors, json: { items: EVENTS[calendar] } })
+  })
+  await context.route('https://oauth2.googleapis.com/revoke', (route) => {
+    google.revoked = route.request().postData()
+    return route.fulfill({ status: 200 })
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => /Content Security Policy/.test(m.text()) && problems.push(m.text()))
+  await page.clock.setFixedTime(new Date('2026-12-30T10:00:00Z'))
+  const cdp = await context.newCDPSession(page)
+  const fold = async (name) => {
+    await page.setViewportSize(SIZES[name][0])
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: SIZES[name][1] })
+    await page.waitForTimeout(150)
+  }
+  await page.goto(APP)
+  await fold(size)
+  const tab = (name) => page.locator('.tabs').getByRole('button', { name })
+  await tab('Definições').click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  return { context, page, tab, fold }
+}
+const stored = (page) => page.evaluate(() => new Promise((resolve, reject) => {
+  const request = indexedDB.open('besogood-calendarios')
+  request.onerror = reject
+  request.onsuccess = () => {
+    const get = request.result.transaction('calendars').objectStore('calendars').get('google')
+    get.onsuccess = () => resolve(get.result)
+  }
+}))
+
+try {
+  for (const colorScheme of ['dark', 'light']) {
+    Object.assign(google, { answer: 'denied', asked: [], status: 200, broken: null })
+    const { context, page, tab, fold } = await open(colorScheme)
+    const toggle = page.locator('.cal-toggle')
+    const shot = (name) => shots && page.screenshot({ path: `${shots}/cal-${name}-${colorScheme}.png` })
+    await tab('Semana').click()
+    await shot('fechado-sem')
+
+    // Ainda por ligar: o botão leva às definições. Se a pessoa recusar, a app explica.
+    await toggle.click()
+    const link = page.getByRole('button', { name: 'Ligar ao Google Calendar' })
+    await shot('ligar')
+    await link.click()
+    await page.locator('dialog').getByText('Não autorizaste o acesso').waitFor()
+    // Só uma das permissões
+    Object.assign(google, { answer: 'ok', scope: 'https://www.googleapis.com/auth/calendar.events.readonly' })
+    await link.click()
+    await page.locator('dialog').getByText('Faltou marcar uma das duas permissões').waitFor()
+    google.scope = null
+    await link.click()
+    await page.locator('.event', { hasText: 'Dentista' }).waitFor()
+
+    const query = google.asked.at(-1)
+    assert.equal(query.get('redirect_uri'), APP)
+    assert.ok(query.get('scope').split(' ').every((s) => s.endsWith('.readonly')))
+    // A autorização não fica no endereço, nem no histórico, nem guardada.
+    assert.equal(page.url(), APP)
+    const everything = JSON.stringify([await stored(page), await page.evaluate(() => [{ ...localStorage }, { ...sessionStorage }])])
+    assert.equal(everything.includes('chave-secreta'), false)
+    assert.deepEqual(Object.keys((await stored(page)).events[0]).sort(), ['calendar', 'end', 'start', 'title'])
+
+    // O que se vê
+    const cell = (zone) => page.locator(`[data-drop="${zone}"]`)
+    const lines = async (zone) => (await cell(zone).locator('.event').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+    assert.deepEqual(await lines('2026-12-29-0'), ['P 08:00 Dentista', 'T 11:00 Formação'])
+    assert.deepEqual(await lines('2026-12-29-1'), ['T até 16:00 Formação', 'E 16:30 Ponto de situação'])
+    assert.deepEqual(await lines('2026-12-30-0'), ['T 10:00 Cliente novo', 'E 11:30 Revisão semanal', 'D 12:00 Ocupado'])
+    assert.deepEqual(await page.locator('.all-day .event-title').allInnerTexts(), ['Férias da Ana', 'Ano Novo'])
+    assert.equal(await page.getByText('Recusado').count(), 0)
+    await shot('fechado')
+    const sunday = await page.locator('.wday').last().boundingBox()
+    assert.ok(sunday.y + sunday.height <= 678 - 34 + 1, `domingo acaba em ${sunday.y + sunday.height}`)
+    for (const size of ['aberto', 'alto']) {
+      await fold(size)
+      await shot(size)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}: sai do ecrã`)
+      // As metades e os nomes ao lado continuam alinhados
+      const tops = await page.evaluate(() => [...document.querySelectorAll('.cell[data-half="1"]')].map((e) => Math.round(e.getBoundingClientRect().top)))
+      // Cada bloco enche a linha do seu dia
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wday')].every((d) => d.getBoundingClientRect().bottom - d.querySelector('.cell[data-half="1"]').getBoundingClientRect().bottom < 3)), `${size}: sobra espaço por baixo dos blocos`)
+      if (size === 'aberto') assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `tardes desalinhadas: ${tops}`)
+    }
+    await fold('fechado')
+
+    // Um compromisso abre só para ler; por baixo continua a poder escrever-se uma tarefa
+    await page.locator('.event', { hasText: 'Dentista' }).click()
+    await page.locator('dialog').getByText('08:00 às 08:45').waitFor()
+    await shot('compromisso')
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await cell('2027-01-02-0').locator('.fill').click()
+    await page.getByLabel('O que há para fazer').waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
+
+    // O botão esconde e volta a mostrar, e a escolha fica
+    await toggle.click()
+    assert.equal(await page.locator('.event').count(), 0)
+    await page.reload()
+    await tab('Semana').waitFor()
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+    await toggle.click()
+    await page.locator('.event', { hasText: 'Dentista' }).waitFor()
+
+    // Desligar um calendário apaga o que estava guardado dele; sem autorização, voltar a ligá-lo pede para atualizar
+    await tab('Definições').click()
+    const choice = page.getByRole('switch', { name: /Trabalho/ })
+    await choice.click()
+    assert.equal((await stored(page)).events.some((e) => e.calendar === 'trabalho'), false)
+    await choice.click()
+    await page.locator('dialog').getByText('Toca em «Atualizar»').waitFor()
+    await page.locator('#calendarios').scrollIntoViewIfNeeded()
+    await shot('definicoes')
+    // Renovar vai direto à conta certa. Um calendário com erro não estraga os outros.
+    google.broken = 'casa'
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+    await page.locator('.cal-note', { hasText: 'Não foi possível ler: Casa.' }).waitFor()
+    assert.equal(google.asked.at(-1).get('login_hint'), 'eu@exemplo.pt')
+    await page.locator('.event', { hasText: 'Formação' }).first().waitFor()
+    await page.locator('.event', { hasText: 'Cinema' }).waitFor()
+    google.broken = null
+
+    // Autorização retirada no Google: ficam os compromissos da última vez
+    google.status = 401
+    await page.locator('.cal-note').click()
+    await page.locator('.cal-note', { hasText: 'A autorização do Google acabou.' }).waitFor()
+    await page.locator('.event', { hasText: 'Cinema' }).waitFor()
+    google.status = 200
+
+    // Sem internet, e no dia seguinte
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await context.setOffline(true)
+    await page.clock.setFixedTime(new Date('2026-12-31T10:00:00Z'))
+    await page.reload()
+    await page.locator('.event', { hasText: 'Cinema' }).waitFor()
+    await page.locator('.cal-note', { hasText: 'Compromissos de 30 dez às 10:00.' }).waitFor()
+    await shot('antigos')
+    await page.locator('.cal-note').click()
+    await page.locator('.cal-note', { hasText: 'Sem internet.' }).waitFor()
+    await context.setOffline(false)
+
+    // Uma resposta que a app não pediu é recusada
+    await page.goto('about:blank')
+    const before = google.calls
+    await page.goto(`${APP}#access_token=de-outra-pessoa&expires_in=3599&state=x&scope=`)
+    await page.locator('dialog').getByText('não corresponde a um pedido').waitFor()
+    assert.equal(google.calls, before)
+    assert.equal(page.url(), APP)
+
+    // A cópia de segurança não leva compromissos, e desligar apaga tudo
+    const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => {
+      Object.defineProperty(navigator, 'canShare', { value: undefined })
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Exportar cópia')
+      button.click()
+    })])
+    assert.equal(readFileSync(await download.path(), 'utf8').includes('Dentista'), false)
+    await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+    await page.locator('.event', { hasText: 'Dentista' }).waitFor()
+    await tab('Definições').click()
+    await page.getByRole('button', { name: 'Desligar e apagar os compromissos' }).click()
+    await link.waitFor()
+    assert.equal(await stored(page), undefined)
+    // O pedido ao Google sai depois de o ecrã mudar
+    for (let i = 0; i < 40 && !google.revoked; i++) await page.waitForTimeout(50)
+    assert.match(google.revoked ?? '', /chave-secreta/)
+    google.revoked = null
+    await context.close()
+  }
+  assert.deepEqual(problems, [])
+  console.log('Calendários certos')
+} finally {
+  await browser.close()
+  rmSync(outDir, { recursive: true, force: true })
+}
+process.exit(0)

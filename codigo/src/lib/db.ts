@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { CalendarData } from './calendar'
 import type { Connection } from './github'
 import { isNewer, type Task } from './tasks'
 
@@ -8,6 +9,9 @@ interface TaskSchema extends DBSchema {
 // Vive à parte das tarefas, para não obrigar a mudar a base de dados que já está nos dispositivos.
 interface SyncSchema extends DBSchema {
   connection: { key: string; value: Connection }
+}
+interface CalendarSchema extends DBSchema {
+  calendars: { key: string; value: CalendarData }
 }
 
 function lazy<S extends DBSchema>(name: string, create: (db: IDBPDatabase<S>) => void) {
@@ -29,6 +33,7 @@ function lazy<S extends DBSchema>(name: string, create: (db: IDBPDatabase<S>) =>
 
 const tasksDb = lazy<TaskSchema>('agenda-tarefas', (db) => db.createObjectStore('tasks', { keyPath: 'id' }))
 const syncDb = lazy<SyncSchema>('besogood-ligacao', (db) => db.createObjectStore('connection'))
+const calendarDb = lazy<CalendarSchema>('besogood-calendarios', (db) => db.createObjectStore('calendars'))
 
 export const loadTasks = async (): Promise<Task[]> => (await tasksDb()).getAll('tasks')
 
@@ -50,4 +55,13 @@ export const saveConnection = async (connection: Connection) => {
 }
 export const forgetConnection = async () => {
   await (await syncDb()).delete('connection', 'github')
+}
+
+// Os compromissos ficam só neste dispositivo: a sincronização e as cópias não passam por aqui.
+export const loadCalendars = async () => (await calendarDb()).get('calendars', 'google')
+export const saveCalendars = async (data: CalendarData) => {
+  await (await calendarDb()).put('calendars', data, 'google')
+}
+export const forgetCalendars = async () => {
+  await (await calendarDb()).delete('calendars', 'google')
 }

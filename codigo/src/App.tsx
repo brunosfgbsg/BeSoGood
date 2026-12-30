@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DayIcon, ListIcon, WeekIcon } from './components/icons'
 import { DayPage } from './components/DayPage'
 import type { ListChoice, ListName } from './components/ListTabs'
+import { EventDialog, type OpenEvent } from './components/Events'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
 import { SettingsButton, type View } from './components/TopBar'
@@ -14,6 +15,8 @@ import {
   accumulates, changeTask, completion, completed, createTask, missed, place, planned, statusOf,
   type Draft, type PlacedTask, type Slot, type Task,
 } from './lib/tasks'
+import type { Answer } from './lib/google'
+import { useCalendars } from './lib/useCalendars'
 import { installLatest, watchForUpdates } from './lib/updates'
 import { useDrag } from './lib/useDrag'
 import { useSync } from './lib/useSync'
@@ -51,7 +54,7 @@ function savedView(): View {
   }
 }
 
-export function App() {
+export function App({ answer }: { answer: Answer | null }) {
   const { now, hour } = useClock()
   const [day, setDay] = useState(now)
   const [chosenView, setView] = useState<View>(savedView)
@@ -69,7 +72,10 @@ export function App() {
     }
   }
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  // Se o Google não deu a autorização, volta às definições, onde está a explicação.
+  const [settingsOpen, setSettingsOpen] = useState(answer?.ok === false)
+  const calendars = useCalendars(answer)
+  const [event, setEvent] = useState<OpenEvent | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const notify = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
   const { tasks, save: store, read } = useTasks(notify)
@@ -242,6 +248,8 @@ export function App() {
             onAdd={(start) => setEditing({ start })}
             choice={choice}
             dragging={dragging}
+            calendars={calendars}
+            onEvent={setEvent}
           />
         )}
       </main>
@@ -303,8 +311,9 @@ export function App() {
           onDuplicate={(draft) => setEditing({ start: draft.start, copy: draft })}
         />
       )}
+      {event && <EventDialog {...event} onClose={() => setEvent(null)} />}
       {settingsOpen && (
-        <SettingsDialog sync={sync} tasks={tasks} save={save} notify={notify} onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog calendars={calendars} sync={sync} tasks={tasks} save={save} notify={notify} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   )

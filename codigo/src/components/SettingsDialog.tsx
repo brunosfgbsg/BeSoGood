@@ -4,6 +4,8 @@ import { accumulates, mergeTasks, setAccumulate, SHARED_SETTINGS, type Task } fr
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { installLatest, VERSION } from '../lib/updates'
 import type { Sync } from '../lib/useSync'
+import type { Calendars } from '../lib/useCalendars'
+import { CalendarSettings } from './CalendarSettings'
 import { Dialog } from './Dialog'
 import { SyncSettings } from './SyncSettings'
 
@@ -11,13 +13,14 @@ const THEMES: [ThemeChoice, string][] = [['auto', 'Automático'], ['light', 'Cla
 
 interface Props {
   sync: Sync
+  calendars: Calendars
   tasks: Task[]
   save: (tasks: Task[]) => Promise<boolean>
   notify: (text: string) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
+export function SettingsDialog({ sync, calendars, tasks, save, notify, onClose }: Props) {
   const [theme, setTheme] = useState(themeChoice)
   const [status, setStatus] = useState('')
   const [writing, setWriting] = useState(false)
@@ -85,6 +88,8 @@ export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
           a ele se desligares.{sync.repo && ' Vale para todos os teus dispositivos.'}
         </p>
       </section>
+
+      <CalendarSettings calendars={calendars} />
 
       <SyncSettings sync={sync} onWriting={setWriting} />
 

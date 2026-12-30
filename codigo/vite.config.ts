@@ -6,28 +6,23 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
 
-/**
- * Regras de segurança do endereço próprio (Cloudflare): a página só corre o código desta app e só fala
- * com o GitHub e com o Google Calendar. O GitHub Pages ignora este ficheiro.
- */
-const headers = (html: string) => {
+/** Regras de segurança: a página só corre o código desta app e só fala com o GitHub e com o Google Calendar. */
+const secure = (html: string) => {
   const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
     .map(([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`)
   const policy = [
     "default-src 'none'", `script-src 'self' ${inline.join(' ')}`, "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
-    "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+    "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'",
     "connect-src 'self' https://api.github.com https://www.googleapis.com https://oauth2.googleapis.com",
-  ]
-  return `/*
-  Content-Security-Policy: ${policy.join('; ')}
-  Referrer-Policy: no-referrer
-  X-Content-Type-Options: nosniff
-  Permissions-Policy: camera=(), microphone=(), geolocation=()
-`
+  ].join('; ')
+  // Vai na própria página, porque o GitHub Pages não deixa definir cabeçalhos. Tem de vir antes dos scripts.
+  const [charset] = html.match(/<meta charset=[^>]*>/) ?? []
+  if (!charset) throw new Error('index.html sem charset')
+  return html.replace(charset, `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />\n    <meta name="referrer" content="no-referrer" />`)
 }
 
 export default defineConfig(({ command }) => ({
-  // Compilada, usa caminhos relativos: serve no GitHub Pages (/BeSoGood/) e no endereço próprio (/).
+  // Compilada, usa caminhos relativos: funciona em qualquer endereço.
   base: command === 'serve' ? '/BeSoGood/' : './',
   define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
@@ -40,12 +35,12 @@ export default defineConfig(({ command }) => ({
       },
     },
     {
-      name: 'security-headers',
+      name: 'security-policy',
       enforce: 'post',
       generateBundle(_, bundle) {
         const page = bundle['index.html']
         if (page?.type !== 'asset') throw new Error('sem index.html')
-        this.emitFile({ type: 'asset', fileName: '_headers', source: headers(String(page.source)) })
+        page.source = secure(String(page.source))
       },
     },
     VitePWA({

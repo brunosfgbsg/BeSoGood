@@ -1,0 +1,64 @@
+/* Compromissos do Google Calendar: linhas sem fundo, com a letra e a cor do calendário. */
+.hours { position: relative; align-items: center; }
+.cal-toggle { grid-area: 1 / 1; justify-self: center; display: grid; place-items: center; width: 2.4rem; height: 1.6rem; border-radius: 2rem; color: var(--soft); background: linear-gradient(var(--card), var(--row-bg)); box-shadow: var(--top), var(--raise); }
+.cal-toggle::after { content: ''; position: absolute; left: 0; top: -.3rem; width: 3.1rem; height: 2.75rem; }
+.cal-toggle svg { width: 1.1rem; height: 1.1rem; }
+.cal-toggle[aria-pressed='true'] { color: #fff; background: linear-gradient(var(--accent-top), var(--accent)); box-shadow: inset 0 1px 0 #ffffff45, 0 1px 3px #0003; }
+.all-label { display: none; }
+.cal-mark { flex: none; display: inline-grid; place-items: center; width: 1rem; height: 1rem; border-radius: .28rem; font: 700 .6875rem/1 var(--ui); font-style: normal; color: #fff; background: var(--cal); }
+.cal-mark[data-color='0'] { --cal: #b9a2ff; color: #1c1433; }
+.cal-mark[data-color='1'] { --cal: #62d3dc; color: #08282b; }
+.cal-mark[data-color='2'] { --cal: #ff9ad5; color: #3a0f29; }
+.cal-mark[data-color='3'] { --cal: #8450d8; }
+.cal-mark[data-color='4'] { --cal: #bcc6c9; color: #1b2422; }
+.cal-mark[data-color='5'] { --cal: #a87a50; }
+.cal-mark[data-color='6'] { --cal: #17757f; }
+.cal-mark[data-color='7'] { --cal: #a8327a; }
+.events { display: grid; gap: 1px; min-width: 0; }
+.event { display: flex; align-items: center; gap: .3rem; width: 100%; min-width: 0; height: 1.15rem; padding: 0 .15rem; text-align: left; font-size: .75rem; line-height: 1.15rem; color: var(--ink); white-space: nowrap; }
+.event-time { flex: none; color: var(--soft); font-variant-numeric: tabular-nums; }
+.event-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cell:has(.events) .fill { position: static; flex: 1; min-height: 1rem; }
+.all-day { grid-column: 2 / 4; min-width: 0; padding: 3px 3px 0; border-left: 1px solid var(--rule); }
+.wday:has(.all-day:not(:empty)) { grid-template-rows: auto 1fr; }
+.wday:has(.all-day:not(:empty)) .wday-name { grid-row: 1 / span 2; }
+.all-day:empty { display: none; }
+.wday[data-today] .all-day { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.wday[data-weekend] .all-day { background: color-mix(in srgb, var(--paper) 60%, transparent); }
+.cal-note { display: block; margin: 0 0 .5rem; font-size: .8125rem; color: var(--soft); text-align: left; }
+.cal-note b { font-weight: 600; color: var(--accent); }
+[data-theme='dark'] .cal-note b { color: #8fb4ff; }
+.cal-choice { justify-content: flex-start; gap: .7rem; min-height: 3.1rem; }
+.cal-choice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cal-choice small { display: block; font-size: .8125rem; color: var(--soft); }
+.cal-choice .cal-mark { width: 1.6rem; height: 1.6rem; border-radius: .45rem; font-size: 1rem; }
+.event-details { display: grid; gap: .5rem; padding-bottom: .5rem; }
+.event-details .cal-mark { width: 1.3rem; height: 1.3rem; margin-right: .5rem; font-size: .8125rem; vertical-align: -.2rem; }
+
+/* Com pouco espaço, cada tarefa fica numa linha para a semana caber no ecrã. */
+@media (max-width: 759px) {
+  [data-side] [data-events] .block .title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  [data-side] [data-events] .block .meta { display: none; }
+  [data-side] .week-page [data-events] .block { min-height: 1.6rem; padding-block: .15rem; }
+  [data-side] [data-events] .wday { min-height: 2.8rem; }
+  [data-side] [data-events] .cell:has(.events) .fill { min-height: .9rem; }
+  [data-side] [data-events] .event { height: 1.08rem; }
+}
+@media (min-width: 760px) {
+  .cal-toggle { width: 2.9rem; height: 2.1rem; justify-self: start; margin-left: .7rem; }
+  .cal-toggle::after { width: 4.4rem; }
+  .hours span { align-self: start; width: 100%; }
+  .wday-name, .wday:has(.all-day:not(:empty)) .wday-name { grid-row: 1; }
+  .all-day, .all-day:empty { display: block; grid-column: 1; padding: 4px; border-left: 0; border-top: 1px solid var(--rule); }
+  .grid[data-events] :is(.hours, .wday, .wday:has(.all-day:not(:empty))) { grid-template-rows: 2.9rem var(--all, 1.8rem) minmax(var(--half), 1fr) minmax(var(--half), 1fr); }
+  .grid[data-events] .hours span:nth-of-type(1) { grid-area: 3 / 1; }
+  .grid[data-events] .hours span:nth-of-type(2) { grid-area: 4 / 1; }
+  .all-label { display: block; grid-area: 2 / 1; align-self: stretch; border-top: 1px solid var(--rule); padding: .35rem 0 0 .8rem; font-size: .75rem; font-style: normal; color: var(--soft); }
+  .cell .events { gap: 3px; }
+  .cell .event { display: grid; grid-template-columns: auto 1fr; gap: 0 .3rem; height: auto; }
+  .cell .event-title { grid-column: 1 / 3; }
+}
+@media (min-width: 1200px) {
+  .cell .event { display: flex; }
+}
+@media (hover: hover) { .event:hover .event-title { text-decoration: underline; } }

@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { SyncError } from '../lib/github'
 import type { Sync } from '../lib/useSync'
 
-const OWNER = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : 'brunosfgbsg'
+/** O cofre fica na conta pessoal, seja qual for o endereço da app. */
+const OWNER = 'brunosfgbsg'
 const REPO = 'BeSoGood-cofre'
 const MIN_PASSWORD = 10
 

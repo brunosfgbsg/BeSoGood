@@ -1,9 +1,0 @@
-{
-  // Endereço próprio da app, na Cloudflare: https://besogood.brunosfg.workers.dev
-  // Serve a app já compilada que está nesta pasta. O que não é da app está em .assetsignore.
-  "name": "besogood",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "assets": { "directory": "." }
-}

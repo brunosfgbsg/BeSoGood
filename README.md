@@ -23,6 +23,7 @@ CHROME=/caminho/do/chrome node scripts/e2e-update.mjs   # atualiza de uma versã
 CHROME=/caminho/do/chrome node scripts/e2e-duo.mjs      # iPhone Duo, fechado e aberto
 CHROME=/caminho/do/chrome node scripts/e2e-tasks.mjs    # concluir, apagar, cores e scroll
 CHROME=/caminho/do/chrome node scripts/e2e-repeat.mjs   # tarefas que se repetem
+CHROME=/caminho/do/chrome node scripts/e2e-calendar.mjs # Google Calendar a fingir
 ```
 
 ## Nova versão
@@ -32,6 +33,6 @@ cd codigo
 npm run release   # sobe a versão, testa, compila, copia para a raiz e cria o zip em releases/
 ```
 
-Depois, commit com a versão no título e envio para `main`. A mesma compilação serve o endereço próprio, na Cloudflare: `wrangler.jsonc` diz o que é publicado, `.assetsignore` o que fica de fora e `_headers` (criado ao compilar) as regras de segurança. O GitHub Pages publica sozinho e a app avisa que há uma versão nova. As versões são vX.X.X: sobe o número da direita e, depois do 9, passa ao seguinte (v0.1.9, v0.2.0).
+Depois, commit com a versão no título e envio para `main`. O GitHub Pages publica sozinho e a app avisa que há uma versão nova. As versões são vX.X.X: sobe o número da direita e, depois do 9, passa ao seguinte (v0.1.9, v0.2.0).
 
 Designed and Developed by Bruno S. Gonçalves with Claude
