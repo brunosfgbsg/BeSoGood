@@ -1,8 +1,9 @@
-import { shortDate, weekdayShort, type Day } from '../lib/days'
-import { durationLabel, endsAfterDeadline, HALF_NAMES, isDoneBlock, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
+import { shortDate, type Day } from '../lib/days'
+import { durationLabel, endsAfterDeadline, isDoneBlock, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
 import type { Handle } from '../lib/useDrag'
 import { Check } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
+import { SlotMark } from './SlotMark'
 
 interface DragProps { dragged?: boolean; handle?: ReturnType<Handle> }
 
@@ -17,7 +18,7 @@ interface Props extends TaskActions, DragProps {
   now: Day
   /** Em que meio dia da tarefa estamos, quando ela ocupa vários. */
   part?: number
-  /** Fora da página de um dia, diz também para quando está planeada. */
+  /** Fora da página de um dia, diz também se já tem bloco, e qual. */
   showStart?: boolean
   children?: React.ReactNode
 }
@@ -39,11 +40,7 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
       <button className="body" onClick={() => onOpen(task)} {...handle}>
         <span className="title"><PriorityMark task={task} />{task.title}</span>
         <span className="meta">
-          {showStart && task.start && (
-            <span>
-              {weekdayShort(task.start.day)}, {shortDate(task.start.day, now)}, {HALF_NAMES[task.start.half].toLowerCase()}
-            </span>
-          )}
+          {showStart && <SlotMark task={task} now={now} />}
           <span>
             {durationLabel(task.halves)}
             {part && task.halves > 1 && !isDoneBlock(task) ? `, parte ${part} de ${task.halves}` : ''}

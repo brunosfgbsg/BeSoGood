@@ -67,7 +67,14 @@ try {
     await tab('Dia').click()
     await shot('dia')
     await tab('Tarefas').click()
-    assert.deepEqual(await page.locator('.list-page h2').allTextContents(), ['Atrasadas', 'Em execução', 'Planeadas', 'Por planear'])
+    // Dois separadores, por data limite; a marca diz quais têm bloco
+    const names = () => page.locator('.list-page .title').allTextContents()
+    const list = (name) => page.locator('.list-page').getByRole('button', { name })
+    assert.deepEqual(await names(), ['Rever o relatório anual'])
+    await shot('por-fazer')
+    await list(/^Planeadas/).click()
+    assert.deepEqual(await names(), ['Renovar o seguro', 'Rever o relatório anual', 'Orçamento da obra', 'Visita à obra'])
+    assert.deepEqual(await page.locator('.list-page .slot-mark[data-free]').allTextContents(), ['Sem bloco'])
     await shot('tarefas')
 
     // Concluir com o visto: sai da lista, vai para as concluídas e fica na agenda
@@ -193,6 +200,36 @@ try {
     assert.equal(await at(28, 1, 'Rever').count(), 0)
     await tab('Dia').click()
 
+    // Criar sem bloco no telemóvel, e levar da lista para a semana com o dedo
+    await tab('Tarefas').click()
+    await page.getByRole('button', { name: 'Nova tarefa sem bloco' }).filter({ visible: true }).click()
+    await page.getByLabel('O que há para fazer').fill('Comprar tinta')
+    await shot('nova-sem-bloco')
+    await page.getByRole('button', { name: 'Guardar' }).click()
+    await page.getByText('Guardada sem bloco, em «Planeadas»').waitFor()
+    const paint = page.locator('.list-page .body', { hasText: 'Comprar tinta' })
+    const lift = async (to, name) => {
+      const box = await paint.boundingBox()
+      const from = [box.x + 90, box.y + box.height / 2]
+      const finger = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p[0], y: p[1] }] : [] })
+      await finger('touchStart', from)
+      await page.waitForTimeout(450)
+      await page.locator('.cover[data-lifting] .week-page').waitFor()
+      const target = to ? await page.locator(to).boundingBox() : { x: 100, y: 40, width: 0, height: 0 }
+      const end = [target.x + target.width / 2, target.y + target.height / 2]
+      for (let i = 1; i <= 6; i++) await finger('touchMove', from.map((v, k) => v + ((end[k] - v) * i) / 6))
+      if (name) await shot(name)
+      await finger('touchEnd')
+    }
+    await lift(null)
+    await paint.waitFor()
+    await lift('.week-page [data-drop="2027-01-01-1"]', 'levar')
+    await page.getByText('Passou para sexta-feira, 1 de janeiro, tarde').waitFor()
+    await page.locator('.week-page [data-drop="2027-01-01-1"] .block', { hasText: 'Comprar tinta' }).waitFor()
+    await page.locator('.week-page [data-drop="2027-01-01-1"] .block', { hasText: 'Comprar tinta' }).click()
+    await page.getByRole('button', { name: 'Apagar' }).click()
+    await tab('Dia').click()
+
     // Concluir e apagar na janela, sem deslizar
     await page.evaluate(() => scrollTo(0, 0))
     await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
@@ -235,20 +272,21 @@ try {
   }
   await page.getByRole('button', { name: 'Semana', exact: true }).click()
   const tray = page.locator('.week-page .tray .block')
-  assert.deepEqual(await tray.locator('.title').allTextContents(), ['Rever o relatório anual', 'Orçamento da obra', 'Visita à obra', 'Renovar o seguro'])
+  assert.deepEqual(await tray.locator('.title').allTextContents(), ['Rever o relatório anual', 'Orçamento da obra', 'Visita à obra'])
   if (shots) await page.screenshot({ path: `${shots}/t-mac-semana.png` })
   await drag(tray.filter({ hasText: 'Rever' }), page.locator('.week-page [data-drop="2027-01-07-0"]'))
   await page.getByText('Passou para quinta-feira, 7 de janeiro, manhã').waitFor()
-  assert.equal(await tray.count(), 3)
+  assert.equal(await tray.count(), 2)
   await page.locator('.week-page .block[data-status=next]', { hasText: 'Rever' }).waitFor()
   await page.getByRole('button', { name: 'Semana anterior' }).click()
   assert.equal(await page.locator('.week-page .grid .block', { hasText: 'Rever' }).count(), 0, 'já não está no bloco antigo')
   // Largar de volta na lista não tira o bloco a quem já lá estava
-  await drag(tray.filter({ hasText: 'Visita' }), page.locator('.week-page .tray h2'))
+  await drag(tray.filter({ hasText: 'Visita' }), page.locator('.week-page .tray .lists'))
   await page.locator('.week-page .grid .block', { hasText: 'Visita' }).waitFor()
   await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
   // Da lista ao lado para o dia
   await page.getByRole('button', { name: 'Dia', exact: true }).click()
+  await page.locator('.list-page').getByRole('button', { name: /^Planeadas/ }).click()
   const row = page.locator('.list-page .body', { hasText: 'Visita' })
   assert.match(await row.textContent(), /31 dez/)
   await drag(row, page.locator('.day [data-drop="2027-01-06-1"]'))

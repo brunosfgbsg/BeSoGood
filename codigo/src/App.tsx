@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { DayPage } from './components/DayPage'
+import type { ListChoice, ListName } from './components/ListTabs'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
 import { SettingsButton, type View } from './components/TopBar'
@@ -9,7 +10,7 @@ import { WeekPage } from './components/WeekPage'
 import { addDays, startOfWeek, today, type Day } from './lib/days'
 import { changeFollowing, expand, storedTask } from './lib/repeat'
 import {
-  accumulates, changeTask, completion, createTask, pending, place, statusOf, waiting,
+  accumulates, changeTask, completion, completed, createTask, missed, place, planned, statusOf,
   type Draft, type PlacedTask, type Slot, type Task,
 } from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
@@ -52,7 +53,11 @@ function savedView(): View {
 export function App() {
   const { now, hour } = useClock()
   const [day, setDay] = useState(now)
-  const [view, setView] = useState<View>(savedView)
+  const [chosenView, setView] = useState<View>(savedView)
+  /** A levar uma tarefa da lista, no telemóvel: mostra-se a semana até ela ser largada. */
+  const [lifting, setLifting] = useState(false)
+  const view = lifting ? 'week' : chosenView
+  const [list, setList] = useState<ListName | null>(null)
   const show = (next: View) => {
     setView(next)
     scrollTo(0, 0)
@@ -119,8 +124,14 @@ export function App() {
     apply([changeTask(storedTask(tasks!, task.id) ?? task, changes)], message)
 
   // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
-  const move: Move = (task, start) => void change(task, task.done && start ? { doneIn: start } : { start }, movedText(start))
-  const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone))
+  const move: Move = (task, start) => {
+    if (!start) setList('planned')
+    void change(task, task.done && start ? { doneIn: start } : { start }, movedText(start))
+  }
+  const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone), (lifted, dropped) => {
+    setLifting(lifted)
+    if (dropped) show('week')
+  })
 
   if (!tasks || !shown) return null
 
@@ -159,6 +170,11 @@ export function App() {
       return
     }
     if (!(await save([createTask(draft)]))) return
+    // Sem bloco não se vê na agenda: mostra-se a lista onde ficou.
+    if (!draft.start) {
+      setList('planned')
+      notify('Guardada sem bloco, em «Planeadas»')
+    }
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
     setEditing(null)
@@ -173,7 +189,8 @@ export function App() {
       else await change(task, edits(task, draft), task.rule ? 'Alterada só desta vez' : 'Alterações guardadas')
       return
     }
-    if (await apply([createTask(draft)], 'Tarefa criada')) void navigator.storage?.persist?.()
+    if (!draft.start) setList('planned')
+    if (await apply([createTask(draft)], draft.start ? 'Tarefa criada' : 'Guardada sem bloco, em «Planeadas»')) void navigator.storage?.persist?.()
   }
 
   const remove = async (task: Task, scope: Scope) => {
@@ -182,7 +199,9 @@ export function App() {
     else await change(task, { deleted: true }, 'Tarefa apagada')
   }
 
-  const toPlace = waiting(shown, now, hour)
+  const lists = { missed: missed(shown, now, hour), planned: planned(shown, now, hour), done: completed(shown) }
+  // Até se escolher um separador, abre no que tiver alguma coisa para mostrar.
+  const choice: ListChoice = { lists, list: list ?? (lists.missed.length ? 'missed' : 'planned'), onList: setList }
 
   const actions = {
     onOpen: (task: PlacedTask) => setEditing({ task }),
@@ -199,7 +218,7 @@ export function App() {
   }
 
   return (
-    <div className="cover" data-view={view}>
+    <div className="cover" data-view={view} data-lifting={lifting || undefined}>
       <main className="book">
         <DayPage
           {...actions}
@@ -207,11 +226,11 @@ export function App() {
           {...bar}
           now={now}
           onAdd={(start) => setEditing({ start })}
-          waiting={toPlace}
+          choice={choice}
           dragging={dragging}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <TasksPage {...actions} dragging={dragging} tasks={shown} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
@@ -220,7 +239,7 @@ export function App() {
             onOpen={actions.onOpen}
             status={actions.status}
             onAdd={(start) => setEditing({ start })}
-            waiting={toPlace}
+            choice={choice}
             dragging={dragging}
           />
         )}
@@ -237,7 +256,7 @@ export function App() {
         </button>
         <button aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
           Tarefas
-          {pending(shown).length > 0 && <span className="count">{pending(shown).length}</span>}
+          {lists.planned.length > 0 && <span className="count">{lists.planned.length}</span>}
         </button>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
         <SettingsButton sync={sync} onSettings={bar.onSettings} />

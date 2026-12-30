@@ -39,7 +39,7 @@ const link = async (page, token, password) => {
   await page.getByRole('button', { name: 'Ligar', exact: true }).click()
 }
 const note = (page, text) => page.locator('.sync-note', { hasText: text }).filter({ visible: true }).waitFor()
-const shown = (page, title) => page.locator('.day .title', { hasText: title }).waitFor()
+const shown = (page, title) => page.locator('.day .half .title', { hasText: title }).waitFor()
 
 try {
   const { defaultBrowserType: _, ...iphone } = devices['iPhone 13']
@@ -113,7 +113,7 @@ try {
     await mac.page.getByRole('button', { name: 'Sincronizar agora' }).click()
     await mac.page.getByText('Está tudo sincronizado').waitFor()
     await close(mac.page)
-    return (await mac.page.locator('.day .title', { hasText: 'Depois de reabrir' }).count()) === 1
+    return (await mac.page.locator('.day .half .title', { hasText: 'Depois de reabrir' }).count()) === 1
   })
 
   // O modo «Acumular para o presente» vale para todos os dispositivos

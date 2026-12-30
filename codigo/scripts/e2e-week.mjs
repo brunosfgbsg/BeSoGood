@@ -68,7 +68,7 @@ try {
   // Da lista para um dia, e de volta
   await drag(page.locator('.week-page .tray .block', { hasText: 'Renovar' }), cell(page, '30', 1))
   await block(page, cell(page, '30', 1), 'Renovar').waitFor()
-  await drag(block(page, cell(page, '30', 1), 'Renovar'), page.locator('.week-page .tray h2'))
+  await drag(block(page, cell(page, '30', 1), 'Renovar'), page.locator('.week-page .tray .lists'))
   await page.locator('.week-page .tray .block', { hasText: 'Renovar' }).waitFor()
 
   // Tocar continua a abrir; tocar num meio dia vazio escreve lá

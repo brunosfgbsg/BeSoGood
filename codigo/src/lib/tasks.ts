@@ -149,22 +149,34 @@ export function entriesAt(tasks: Task[], slot: Slot): Entry[] {
 
 export const overdue = (tasks: PlacedTask[], now: Day) => tasks.filter((t) => !t.agendaOnly && isOverdue(t, now)).sort(byUrgency)
 
-export const unplanned = (tasks: Task[]) =>
-  tasks.filter((t) => !t.deleted && !t.done && !t.start).sort(byUrgency)
-
 const slotKey = ({ start }: Task) => (start ? `${start.day}${start.half}` : '9999')
 
-/** Tudo o que falta fazer, pela ordem em que está planeado. */
-export const pending = (tasks: PlacedTask[]) =>
-  tasks.filter((t) => !t.agendaOnly && !t.deleted && !t.done).sort((a, b) => slotKey(a).localeCompare(slotKey(b)) || byUrgency(a, b))
+/** Primeiro a data limite mais próxima; na mesma data, a prioridade mais alta. As sem data limite vão para o fim. */
+const byDeadline = (a: Task, b: Task) =>
+  (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || (b.priority ?? 0) - (a.priority ?? 0) ||
+  slotKey(a).localeCompare(slotKey(b)) || a.createdAt - b.createdAt
 
-/** À espera de um bloco: as que ficaram por fazer num bloco que já passou e as que não têm nenhum. */
-export const waiting = (tasks: PlacedTask[], day: Day, hour: number) => {
-  const missed = (task: Task) => {
-    const end = endOf(task)
-    return !!end && hasPassed(end, ENDS, day, hour)
+/** O bloco planeado ou a data limite já passaram. A acumular, conta o bloco de onde a tarefa veio. */
+export function isMissed(task: PlacedTask, day: Day, hour: number): boolean {
+  if (task.done || task.deleted) return false
+  const end = endOf(task)
+  return !!task.carriedFrom || (!!task.deadline && task.deadline < day) || (!!end && hasPassed(end, ENDS, day, hour))
+}
+
+/** «Por fazer»: o que ficou para trás. */
+export const missed = (tasks: PlacedTask[], day: Day, hour: number) =>
+  tasks.filter((t) => !t.agendaOnly && isMissed(t, day, hour)).sort(byDeadline)
+
+/** «Planeadas»: tudo o que falta fazer, com ou sem bloco. De cada série, além da falhada, só a próxima vez. */
+export function planned(tasks: PlacedTask[], day: Day, hour: number): PlacedTask[] {
+  const next = new Map<string, PlacedTask>()
+  const list = tasks.filter((t) => !t.agendaOnly && !t.deleted && !t.done)
+  const isNext = (t: PlacedTask) => !!t.rule && !!t.start && !isMissed(t, day, hour)
+  for (const task of list.filter(isNext)) {
+    const known = next.get(task.series!)
+    if (!known || slotKey(task) < slotKey(known)) next.set(task.series!, task)
   }
-  return [...pending(tasks).filter(missed), ...unplanned(tasks)]
+  return list.filter((t) => !isNext(t) || next.get(t.series!) === t).sort(byDeadline)
 }
 
 export const completed = (tasks: Task[]) =>

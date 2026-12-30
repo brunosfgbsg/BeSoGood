@@ -8,6 +8,7 @@ import { useSwipe } from '../lib/useSwipe'
 import { Check, Next, Plus, Previous } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import type { ListChoice } from './ListTabs'
 import { Tray, zoneOf } from './Tray'
 
 interface Props extends TopBarProps {
@@ -16,13 +17,13 @@ interface Props extends TopBarProps {
   onOpen: (task: Task) => void
   status: (task: Task) => Status
   onAdd: (start: Slot | null) => void
-  waiting: Task[]
+  choice: ListChoice
   dragging: Dragging
 }
 
 const HALVES: Half[] = [0, 1]
 
-export function WeekPage({ tasks, waiting, now, onOpen, status, onAdd, dragging, ...bar }: Props) {
+export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, ...bar }: Props) {
   const { day, onDay, onView } = bar
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
@@ -114,7 +115,7 @@ export function WeekPage({ tasks, waiting, now, onOpen, status, onAdd, dragging,
           })}
         </div>
 
-        <Tray tasks={waiting} now={now} drag={drag} handle={handle} status={status} onOpen={onOpen} onAdd={() => onAdd(null)} />
+        <Tray choice={choice} now={now} drag={drag} handle={handle} status={status} onOpen={onOpen} onAdd={() => onAdd(null)} />
       </div>
 
     </section>

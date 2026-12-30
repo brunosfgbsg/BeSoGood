@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { parse, serialize } from '../src/lib/backup'
 import { changeFollowing, datesOf, expand, storedTask } from '../src/lib/repeat'
 import {
-  changeTask, completion, createTask, isTask, mergeTasks, pending, place, waiting, type Repeat, type Task,
+  changeTask, completion, createTask, isTask, mergeTasks, missed, place, planned, type Repeat, type Task,
 } from '../src/lib/tasks'
 
 const rule = (every: Repeat['every'], until: string | null = null): Repeat => ({ every, until })
@@ -33,8 +33,9 @@ test('nas listas só entram a última que começou e a seguinte', () => {
   const tasks = [series('day', '2026-12-01')]
   const shown = week(tasks)
   expect(inWeek(shown)).toHaveLength(7)
-  expect(days(pending(shown))).toEqual(['01-06', '01-07'])
-  expect(days(waiting(week(tasks, '2027-01-06', 20), '2027-01-06', 20))).toEqual(['01-06'])
+  expect(days(planned(shown, '2027-01-06', 10))).toEqual(['01-06'])
+  expect(days(missed(week(tasks, '2027-01-06', 20), '2027-01-06', 20))).toEqual(['01-06'])
+  expect(days(planned(week(tasks, '2027-01-06', 20), '2027-01-06', 20))).toEqual(['01-06', '01-07'])
 })
 
 test('a acumular, nunca se juntam duas da mesma série no bloco atual', () => {

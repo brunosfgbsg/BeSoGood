@@ -136,9 +136,9 @@ export function TaskDialog({
 
         <div className="line">
           <DateChip label="Dia em que a faço" value={start?.day ?? null}
-            text={start ? `${weekdayShort(start.day)}, ${chipDate(start.day)}` : 'Por planear'}
+            text={start ? `${weekdayShort(start.day)}, ${chipDate(start.day)}` : 'Sem bloco'}
             onChange={(day) => setStart({ day, half: start?.half ?? initial?.half ?? 0 })}
-            clearLabel="Deixar por planear" onClear={() => setStart(null)} />
+            clearLabel="Deixar sem bloco" onClear={() => setStart(null)} />
           {start ? (
             <div className="segments">
               {([0, 1] as Half[]).map((half) => (

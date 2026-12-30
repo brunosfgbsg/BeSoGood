@@ -14,15 +14,22 @@ const hasZones = () =>
   [...document.querySelectorAll<HTMLElement>('[data-drop]')].some((zone) => zone.offsetParent)
 
 /**
- * Arrastar tarefas para zonas com `data-drop`. Com o rato começa logo ao mover;
- * com o dedo é preciso segurar um pouco, para não atrapalhar o deslizar da página.
+ * Arrastar tarefas para zonas com `data-drop`. Com o rato começa logo ao mover.
+ * Se não houver nenhuma à vista, `onLift` mostra uma página que as tenha, até se largar.
+ * Com o dedo é preciso segurar um pouco, para não atrapalhar o deslizar da página.
  */
-export function useDrag(onDrop: (task: Task, part: number, zone: string) => void) {
+export function useDrag(
+  onDrop: (task: Task, part: number, zone: string) => void,
+  onLift: (lifted: boolean, dropped: boolean) => void,
+) {
   const [drag, setDrag] = useState<Drag | null>(null)
   const press = useRef<Press | null>(null)
   const active = useRef(false)
+  const lifted = useRef(false)
 
-  const stop = () => {
+  const stop = (dropped = false) => {
+    if (lifted.current) onLift(false, dropped)
+    lifted.current = false
     clearTimeout(press.current?.timer)
     press.current = null
     setDrag(null)
@@ -34,6 +41,10 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
   const begin = (x: number, y: number) => {
     if (!press.current) return
     active.current = true
+    if (!hasZones()) {
+      lifted.current = true
+      onLift(true, false)
+    }
     setDrag({ task: press.current.task, x, y, over: zoneAt(x, y) })
   }
 
@@ -52,7 +63,7 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
 
   const handle = (task: Task, part: number) => ({
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0 || !e.isPrimary || !hasZones()) return
+      if (e.button !== 0 || !e.isPrimary) return
       const { clientX: x, clientY: y } = e
       press.current = { task, part, x, y }
       if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture(e.pointerId)
@@ -70,7 +81,7 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
     onPointerUp: (e: React.PointerEvent) => {
       if (!press.current) return
       const zone = active.current ? zoneAt(e.clientX, e.clientY) : null
-      stop()
+      stop(!!zone)
       if (zone) onDrop(task, part, zone)
     },
     onPointerCancel: () => press.current && stop(),

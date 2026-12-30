@@ -7,26 +7,25 @@ import { useSwipe } from '../lib/useSwipe'
 import { Next, Plus, Previous } from './icons'
 import { TaskRow, type TaskActions } from './TaskRow'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import type { ListChoice } from './ListTabs'
 import { Tray, zoneOf } from './Tray'
 
 interface Props extends TaskActions, TopBarProps {
   tasks: Task[]
   now: Day
   onAdd: (start: Slot | null) => void
-  waiting: Task[]
+  choice: ListChoice
   dragging: Dragging
   onToday: (task: Task) => void
 }
 
 export function DayPage({
-  tasks, day, now, onDay, onAdd, waiting, dragging, onToday, onView, sync, onSettings, ...actions
+  tasks, day, now, onDay, onAdd, choice, dragging, onToday, onView, sync, onSettings, ...actions
 }: Props) {
   const bar = { onView, sync, onSettings }
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const past = day === now ? overdue(tasks, now) : []
   const { drag, handle, isDragging } = dragging
-  // As que já se veem na página não se repetem em baixo.
-  const shown = new Set([...past, ...([0, 1] as Half[]).flatMap((half) => entriesAt(tasks, { day, half }).map((e) => e.task))])
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction)))
   const dragProps = (task: Task, part = 1) => ({ dragged: drag?.task.id === task.id, handle: handle(task, part) })
 
@@ -77,7 +76,7 @@ export function DayPage({
       {([['Atrasadas', 'late'], ['Por acabar', 'now']] as const).map(([title, status]) => {
         const group = past.filter((task) => actions.status(task) === status)
         return group.length > 0 && (
-          <section key={status} className={status === 'late' ? 'late-list' : 'half'}>
+          <section key={status} className={status === 'late' ? 'past late-list' : 'past half'}>
             <h2>{title}</h2>
             <ul>
               {group.map((task) => (
@@ -109,7 +108,7 @@ export function DayPage({
           </section>
         )
       })}
-      <Tray tasks={waiting.filter((task) => !shown.has(task))} now={now} drag={drag} handle={handle} status={actions.status} onOpen={actions.onOpen} onAdd={() => onAdd(null)} />
+      <Tray choice={choice} now={now} drag={drag} handle={handle} status={actions.status} onOpen={actions.onOpen} onAdd={() => onAdd(null)} />
       </div>
     </section>
   )

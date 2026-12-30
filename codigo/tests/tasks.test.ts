@@ -3,8 +3,8 @@ import { nextVersion } from '../scripts/bump.mjs'
 import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
-  accumulates, changeTask, completion, currentSlot, isTask, pending, place, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
-  slotsOf, startFor, statusOf, waiting, workedSlot, type Draft, type Half,
+  accumulates, changeTask, completion, currentSlot, isTask, missed, place, planned, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
+  slotsOf, startFor, statusOf, workedSlot, type Draft, type Half,
 } from '../src/lib/tasks'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
@@ -72,13 +72,25 @@ test('estado conforme o dia e a hora', () => {
   expect(statusOf(createTask(draft({ start: at('2027-01-08', 1), halves: 2 })), '2027-01-09', 12)).toBe('now')
 })
 
-test('à espera de bloco: as que ficaram para trás e as que não têm nenhum', () => {
-  const missed = createTask(draft({ start: at('2026-12-28', 0) }))
-  const thisMorning = createTask(draft({ start: at('2026-12-30', 0) }))
-  const later = createTask(draft({ start: at('2026-12-30', 1) }))
-  const free = createTask(draft())
-  const done = { ...missed, id: 'x', done: true }
-  expect(waiting([free, later, thisMorning, missed, done], '2026-12-30', 14)).toEqual([missed, thisMorning, free])
+test('por fazer e planeadas, por data limite e prioridade', () => {
+  const task = (title: string, changes: Partial<Draft> = {}) => createTask(draft({ title, ...changes }), 1)
+  const list = [
+    task('livre'),
+    task('livre urgente', { priority: 2 }),
+    task('atual', { start: at('2026-12-30', 1) }),
+    task('de manhã', { start: at('2026-12-30', 0), deadline: '2027-01-05' }),
+    task('limite passado', { deadline: '2026-12-29' }),
+    task('mesma data, urgente', { start: at('2027-01-04', 0), deadline: '2027-01-05', priority: 3 }),
+    task('longa', { start: at('2026-12-29', 0), halves: 4 }),
+    { ...task('feita', { start: at('2026-12-28', 0) }), done: true },
+  ]
+  const names = (tasks: { title: string }[]) => tasks.map((t) => t.title)
+  expect(names(missed(list, '2026-12-30', 14))).toEqual(['limite passado', 'de manhã'])
+  expect(names(planned(list, '2026-12-30', 14))).toEqual(
+    ['limite passado', 'mesma data, urgente', 'de manhã', 'livre urgente', 'longa', 'atual', 'livre'])
+  // A acumular, conta o bloco original
+  const carried = list.map((t) => place(t, '2026-12-30', 14, true))
+  expect(names(missed(carried, '2026-12-30', 14))).toEqual(['limite passado', 'de manhã'])
 })
 
 test('num meio dia, as feitas e as apagadas não ficam à frente', () => {
@@ -168,7 +180,7 @@ test('a escolha do modo vai com as tarefas, sem aparecer entre elas', () => {
   const on = setAccumulate([], true, 100)
   expect(isTask(on)).toBe(true)
   expect(accumulates([on])).toBe(true)
-  expect(pending([on])).toEqual([])
+  expect(planned([on], '2026-12-30', 10)).toEqual([])
   const off = setAccumulate([on], false, 50)
   expect(accumulates(mergeTasks([on], [off]).tasks)).toBe(false)
   expect(parse(serialize([off]))).toEqual([off])

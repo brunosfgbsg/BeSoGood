@@ -37,9 +37,9 @@ try {
   assert.equal(await at(4, 'Regar').getAttribute('data-status'), 'late')
   await shot('semana')
 
-  // Só entram duas na lista
+  // Só entra a próxima vez
   await tab('Tarefas').click()
-  assert.equal(await page.locator('.list-page .task').count(), 2)
+  assert.equal(await page.locator('.list-page .task').count(), 1)
   await shot('tarefas')
   await tab('Semana').click()
 

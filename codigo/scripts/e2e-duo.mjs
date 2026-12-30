@@ -72,7 +72,7 @@ try {
     await check('semana')
     const sunday = await page.locator('.wday').last().boundingBox()
     assert.ok(sunday.y + sunday.height <= CLOSED.height - 34 + 1, `domingo acaba em ${sunday.y + sunday.height}`)
-    await page.locator('.block', { hasText: 'Ligar' }).click()
+    await page.locator('.grid .block', { hasText: 'Ligar' }).click()
     await check('tarefa')
     await page.getByRole('button', { name: 'Fechar' }).click()
 
@@ -134,7 +134,7 @@ try {
     const renew = (half) => halves.nth(half).locator('.body', { hasText: 'Renovar' })
     await drag(renew(0), halves.nth(1))
     await renew(1).waitFor()
-    await drag(renew(1), page.locator('.day .tray h2'))
+    await drag(renew(1), page.locator('.day .tray .lists'))
     await waiting.waitFor()
     await tab('Semana').click()
     await drag(waiting, page.locator('[data-drop="2027-01-01-0"]'), 'semana')
