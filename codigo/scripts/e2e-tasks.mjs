@@ -123,6 +123,47 @@ try {
     assert.equal(await page.locator('.task', { hasText: 'Orçamento final' }).count(), 0)
     await context.close()
   }
+  // Mac: o que ficou por fazer continua na lista e muda de bloco ao arrastar
+  const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(6000)
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.clock.setFixedTime(new Date('2027-01-06T10:00:00Z'))
+  await page.goto('http://localhost:4185/BeSoGood/')
+  await page.getByRole('button', { name: 'Definições' }).click()
+  await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
+  await page.getByText('5 tarefas importadas').waitFor()
+  await page.keyboard.press('Escape')
+  const drag = async (from, to) => {
+    const [a, b] = [await from.boundingBox(), await to.boundingBox()]
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 })
+    await page.mouse.up()
+  }
+  await page.getByRole('button', { name: 'Semana', exact: true }).click()
+  const tray = page.locator('.week-page .tray .block')
+  assert.deepEqual(await tray.locator('.title').allTextContents(), ['Rever o relatório anual', 'Orçamento da obra', 'Visita à obra', 'Renovar o seguro'])
+  if (shots) await page.screenshot({ path: `${shots}/t-mac-semana.png` })
+  await drag(tray.filter({ hasText: 'Rever' }), page.locator('.week-page [data-drop="2027-01-07-0"]'))
+  await page.getByText('Passou para quinta-feira, 7 de janeiro, manhã').waitFor()
+  assert.equal(await tray.count(), 3)
+  await page.locator('.week-page .block[data-status=next]', { hasText: 'Rever' }).waitFor()
+  await page.getByRole('button', { name: 'Semana anterior' }).click()
+  assert.equal(await page.locator('.week-page .grid .block', { hasText: 'Rever' }).count(), 0, 'já não está no bloco antigo')
+  // Largar de volta na lista não tira o bloco a quem já lá estava
+  await drag(tray.filter({ hasText: 'Visita' }), page.locator('.week-page .tray h2'))
+  await page.locator('.week-page .grid .block', { hasText: 'Visita' }).waitFor()
+  await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
+  // Da lista ao lado para o dia
+  await page.getByRole('button', { name: 'Dia', exact: true }).click()
+  const row = page.locator('.list-page .body', { hasText: 'Visita' })
+  assert.match(await row.textContent(), /31 dez/)
+  await drag(row, page.locator('.day [data-drop="2027-01-06-1"]'))
+  await page.locator('.day [data-drop="2027-01-06-1"] .task', { hasText: 'Visita' }).waitFor()
+  await page.locator('.list-page .task[data-status=next]', { hasText: 'Visita' }).waitFor()
+  if (shots) await page.screenshot({ path: `${shots}/t-mac-dia.png` })
+  await context.close()
   assert.deepEqual(errors, [])
   console.log('Tarefas certas')
 } finally {

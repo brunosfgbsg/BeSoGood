@@ -2,30 +2,33 @@ import {
   addDays, dayNumber, isWeekend, longDate, startOfWeek, weekdayName, weekdayShort, type Day,
 } from '../lib/days'
 import { entriesAt, HALF_HOURS, HALF_NAMES, overdue, type Half, type Slot, type Task } from '../lib/tasks'
-import { useDrag } from '../lib/useDrag'
+import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
 import { Next, Plus, Previous } from './icons'
 import { TaskRow, type TaskActions } from './TaskRow'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
-import { drop, Ghost, Tray, zoneOf, type Move } from './Tray'
+import { Tray, zoneOf } from './Tray'
 
 interface Props extends TaskActions, TopBarProps {
   tasks: Task[]
   now: Day
   onAdd: (start: Slot | null) => void
-  onMove: Move
+  waiting: Task[]
+  dragging: Dragging
   onToday: (task: Task) => void
 }
 
 export function DayPage({
-  tasks, day, now, onDay, onAdd, onMove, onToday, onView, sync, onSettings, ...actions
+  tasks, day, now, onDay, onAdd, waiting, dragging, onToday, onView, sync, onSettings, ...actions
 }: Props) {
   const bar = { onView, sync, onSettings }
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const past = day === now ? overdue(tasks, now) : []
-  const { area, drag, handle, isDragging } = useDrag((task, part, zone) => drop(tasks, onMove, task, part, zone))
+  const { drag, handle, isDragging } = dragging
+  // As que já se veem na página não se repetem em baixo.
+  const shown = new Set([...past, ...([0, 1] as Half[]).flatMap((half) => entriesAt(tasks, { day, half }).map((e) => e.task))])
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction)))
-  const dragging = (task: Task, part = 1) => ({ dragged: drag?.task.id === task.id, handle: handle(task, part) })
+  const dragProps = (task: Task, part = 1) => ({ dragged: drag?.task.id === task.id, handle: handle(task, part) })
 
   return (
     <section
@@ -69,7 +72,7 @@ export function DayPage({
         </div>
       </header>
 
-      <div ref={area} className="day-area">
+      <div className="day-area">
       {/* As que têm data limite e ainda estão a tempo não são atrasadas, mas não se podem perder de vista. */}
       {([['Atrasadas', 'late'], ['Por acabar', 'now']] as const).map(([title, status]) => {
         const group = past.filter((task) => actions.status(task) === status)
@@ -78,7 +81,7 @@ export function DayPage({
             <h2>{title}</h2>
             <ul>
               {group.map((task) => (
-                <TaskRow key={task.id} task={task} now={now} {...actions} {...dragging(task)}>
+                <TaskRow key={task.id} task={task} now={now} {...actions} {...dragProps(task)}>
                   <button className="small" onClick={() => onToday(task)}>Para hoje</button>
                 </TaskRow>
               ))}
@@ -99,7 +102,7 @@ export function DayPage({
             </h2>
             <ul>
               {entries.map(({ task, part }) => (
-                <TaskRow key={task.id} task={task} part={part} now={now} {...actions} {...dragging(task, part)} />
+                <TaskRow key={task.id} task={task} part={part} now={now} {...actions} {...dragProps(task, part)} />
               ))}
             </ul>
             <button className="add" onClick={() => onAdd({ day, half })}>
@@ -108,9 +111,8 @@ export function DayPage({
           </section>
         )
       })}
-      <Tray tasks={tasks} now={now} drag={drag} handle={handle} onOpen={actions.onOpen} onAdd={() => onAdd(null)} />
+      <Tray tasks={waiting.filter((task) => !shown.has(task))} now={now} drag={drag} handle={handle} status={actions.status} onOpen={actions.onOpen} onAdd={() => onAdd(null)} />
       </div>
-      <Ghost drag={drag} />
     </section>
   )
 }

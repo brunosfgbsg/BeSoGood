@@ -4,11 +4,12 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog } from './components/TaskDialog'
 import { SettingsButton, type View } from './components/TopBar'
 import { TasksPage } from './components/TasksPage'
-import { movedText, type Move } from './components/Tray'
+import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { today, type Day } from './lib/days'
-import { changeTask, createTask, pending, statusOf, type Draft, type Slot, type Task } from './lib/tasks'
+import { changeTask, createTask, pending, statusOf, waiting, type Draft, type Slot, type Task } from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
+import { useDrag } from './lib/useDrag'
 import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
 
@@ -95,8 +96,6 @@ export function App() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  if (!tasks) return null
-
   const change = async (task: Task, changes: Partial<Task>, message?: string) => {
     const next = changeTask(task, changes)
     if (!(await save([next]))) return
@@ -105,6 +104,11 @@ export function App() {
       notify(message, () => void save([changeTask(next, before)]))
     }
   }
+
+  const move: Move = (task, start) => void change(task, { start }, movedText(start))
+  const dragging = useDrag((task, part, zone) => tasks && drop(tasks, move, task, part, zone))
+
+  if (!tasks) return null
 
   const submit = async (draft: Draft, done?: boolean) => {
     if (!editing) return
@@ -124,7 +128,7 @@ export function App() {
     await change(task, { deleted: true }, 'Tarefa apagada')
   }
 
-  const move: Move = (task, start) => void change(task, { start }, movedText(start))
+  const toPlace = waiting(tasks, now, hour)
 
   const actions = {
     onOpen: (task: Task) => setEditing({ task }),
@@ -149,10 +153,11 @@ export function App() {
           {...bar}
           now={now}
           onAdd={(start) => setEditing({ start })}
-          onMove={move}
+          waiting={toPlace}
+          dragging={dragging}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <TasksPage {...actions} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} dragging={dragging} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
@@ -161,10 +166,13 @@ export function App() {
             onOpen={actions.onOpen}
             status={actions.status}
             onAdd={(start) => setEditing({ start })}
-            onMove={move}
+            waiting={toPlace}
+            dragging={dragging}
           />
         )}
       </main>
+
+      <Ghost drag={dragging.drag} />
 
       <nav className="tabs" aria-label="Páginas">
         <button aria-current={view === 'day' ? 'page' : undefined} onClick={() => show('day')}>

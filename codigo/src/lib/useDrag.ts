@@ -9,6 +9,10 @@ const HOLD = 300
 const zoneAt = (x: number, y: number) =>
   document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop]')?.dataset.drop ?? null
 
+/** Sem um sítio à vista onde largar, não vale a pena arrastar. */
+const hasZones = () =>
+  [...document.querySelectorAll<HTMLElement>('[data-drop]')].some((zone) => zone.offsetParent)
+
 /**
  * Arrastar tarefas para zonas com `data-drop`. Com o rato começa logo ao mover;
  * com o dedo é preciso segurar um pouco, para não atrapalhar o deslizar da página.
@@ -17,7 +21,6 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
   const [drag, setDrag] = useState<Drag | null>(null)
   const press = useRef<Press | null>(null)
   const active = useRef(false)
-  const area = useRef<HTMLDivElement>(null)
 
   const stop = () => {
     clearTimeout(press.current?.timer)
@@ -38,19 +41,18 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
     // O React regista o touchmove como passivo, e assim a página deslizava por baixo da tarefa.
     const hold = (e: TouchEvent) => active.current && e.preventDefault()
     const escape = (e: KeyboardEvent) => e.key === 'Escape' && press.current && stop()
-    const element = area.current!
-    element.addEventListener('touchmove', hold, { passive: false })
+    addEventListener('touchmove', hold, { passive: false })
     addEventListener('keydown', escape)
     return () => {
       clearTimeout(press.current?.timer)
-      element.removeEventListener('touchmove', hold)
+      removeEventListener('touchmove', hold)
       removeEventListener('keydown', escape)
     }
   }, [])
 
   const handle = (task: Task, part: number) => ({
     onPointerDown: (e: React.PointerEvent) => {
-      if (e.button !== 0 || !e.isPrimary) return
+      if (e.button !== 0 || !e.isPrimary || !hasZones()) return
       const { clientX: x, clientY: y } = e
       press.current = { task, part, x, y }
       if (e.pointerType === 'mouse') e.currentTarget.setPointerCapture(e.pointerId)
@@ -83,7 +85,8 @@ export function useDrag(onDrop: (task: Task, part: number, zone: string) => void
   /** Verdadeiro durante o arrastar, para a página não mudar de semana com o mesmo gesto. */
   const isDragging = () => active.current
 
-  return { area, drag, handle, isDragging }
+  return { drag, handle, isDragging }
 }
 
-export type Handle = ReturnType<typeof useDrag>['handle']
+export type Dragging = ReturnType<typeof useDrag>
+export type Handle = Dragging['handle']

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Day } from '../lib/days'
+import type { Dragging } from '../lib/useDrag'
 import { completed, pending, type Status, type Task } from '../lib/tasks'
 import { Plus } from './icons'
 import { SyncNote } from './SyncNote'
@@ -10,6 +11,7 @@ interface Props extends TaskActions, Pick<TopBarProps, 'sync' | 'onSettings'> {
   tasks: Task[]
   now: Day
   onAdd: () => void
+  dragging: Dragging
 }
 
 const GROUPS: [Status, string][] = [
@@ -17,11 +19,12 @@ const GROUPS: [Status, string][] = [
 ]
 
 /** Todas as tarefas, planeadas ou não, com as concluídas num separador à parte. */
-export function TasksPage({ tasks, now, onAdd, sync, onSettings, ...actions }: Props) {
+export function TasksPage({ tasks, now, onAdd, dragging: { drag, handle }, sync, onSettings, ...actions }: Props) {
   const [showDone, setShowDone] = useState(false)
   const todo = pending(tasks)
   const done = completed(tasks)
-  const row = (task: Task) => <TaskRow key={task.id} task={task} now={now} showStart {...actions} />
+  const row = (task: Task) => <TaskRow key={task.id} task={task} now={now} showStart {...actions}
+    dragged={drag?.task.id === task.id} handle={handle(task, 0)} />
   return (
     <section className="page list-page" aria-label="Tarefas">
       <div className="bar">

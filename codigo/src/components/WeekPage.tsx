@@ -3,11 +3,11 @@ import {
   durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES,
   type Entry, type Half, type Slot, type Status, type Task,
 } from '../lib/tasks'
-import { useDrag } from '../lib/useDrag'
+import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
 import { Check, Next, Plus, Previous } from './icons'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
-import { drop, Ghost, Tray, zoneOf, type Move } from './Tray'
+import { Tray, zoneOf } from './Tray'
 
 interface Props extends TopBarProps {
   tasks: Task[]
@@ -15,17 +15,18 @@ interface Props extends TopBarProps {
   onOpen: (task: Task) => void
   status: (task: Task) => Status
   onAdd: (start: Slot | null) => void
-  onMove: Move
+  waiting: Task[]
+  dragging: Dragging
 }
 
 const HALVES: Half[] = [0, 1]
 
-export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: Props) {
+export function WeekPage({ tasks, waiting, now, onOpen, status, onAdd, dragging, ...bar }: Props) {
   const { day, onDay, onView } = bar
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
 
-  const { area, drag, handle, isDragging } = useDrag((task, part, zone) => drop(tasks, onMove, task, part, zone))
+  const { drag, handle, isDragging } = dragging
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction * 7)))
 
   const block = ({ task, part }: Entry, position: string, last = part) => {
@@ -69,7 +70,7 @@ export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: 
         </div>
       </div>
 
-      <div ref={area} className="week-area" data-dragging={!!drag || undefined}>
+      <div className="week-area" data-dragging={!!drag || undefined}>
         <div className="grid">
           <div className="hours" aria-hidden="true">
             {HALVES.map((half) => (
@@ -111,10 +112,9 @@ export function WeekPage({ tasks, now, onOpen, status, onAdd, onMove, ...bar }: 
           })}
         </div>
 
-        <Tray tasks={tasks} now={now} drag={drag} handle={handle} onOpen={onOpen} onAdd={() => onAdd(null)} />
+        <Tray tasks={waiting} now={now} drag={drag} handle={handle} status={status} onOpen={onOpen} onAdd={() => onAdd(null)} />
       </div>
 
-      <Ghost drag={drag} />
     </section>
   )
 }

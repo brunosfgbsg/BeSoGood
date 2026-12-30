@@ -4,7 +4,7 @@ import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
   changeTask, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
-  slotsOf, startFor, statusOf, type Draft, type Half,
+  slotsOf, startFor, statusOf, waiting, type Draft, type Half,
 } from '../src/lib/tasks'
 
 const draft = (changes: Partial<Draft> = {}): Draft => ({
@@ -70,6 +70,15 @@ test('estado conforme o dia e a hora', () => {
   expect(statusOf(createTask(draft({ deadline: '2026-12-29' })), '2026-12-29', 20)).toBe('unplanned')
   // De sexta à tarde a segunda de manhã, continua em execução no fim de semana
   expect(statusOf(createTask(draft({ start: at('2027-01-08', 1), halves: 2 })), '2027-01-09', 12)).toBe('now')
+})
+
+test('à espera de bloco: as que ficaram para trás e as que não têm nenhum', () => {
+  const missed = createTask(draft({ start: at('2026-12-28', 0) }))
+  const thisMorning = createTask(draft({ start: at('2026-12-30', 0) }))
+  const later = createTask(draft({ start: at('2026-12-30', 1) }))
+  const free = createTask(draft())
+  const done = { ...missed, id: 'x', done: true }
+  expect(waiting([free, later, thisMorning, missed, done], '2026-12-30', 14)).toEqual([missed, thisMorning, free])
 })
 
 test('num meio dia, as feitas e as apagadas não ficam à frente', () => {

@@ -129,6 +129,15 @@ const slotKey = ({ start }: Task) => (start ? `${start.day}${start.half}` : '999
 export const pending = (tasks: Task[]) =>
   tasks.filter((t) => !t.deleted && !t.done).sort((a, b) => slotKey(a).localeCompare(slotKey(b)) || byDeadline(a, b))
 
+/** À espera de um bloco: as que ficaram por fazer num bloco que já passou e as que não têm nenhum. */
+export const waiting = (tasks: Task[], day: Day, hour: number) => {
+  const missed = (task: Task) => {
+    const end = endOf(task)
+    return !!end && (end.day < day || (end.day === day && hour >= ENDS[end.half]))
+  }
+  return [...pending(tasks).filter(missed), ...unplanned(tasks)]
+}
+
 export const completed = (tasks: Task[]) =>
   tasks.filter((t) => !t.deleted && t.done).sort((a, b) => b.updatedAt - a.updatedAt)
 

@@ -36,10 +36,10 @@
   --field: #101816;
   --border: #6d807b;
   --tint: #263431;
-  --block: #2f4540;
+  --block: #2b3f5c;
   --late-bg: #43211e;
   --now-bg: #423a1c;
-  --done-bg: #20382a;
+  --done-bg: #1d4029;
   --done-ink: #b3d3ba;
   --late-ink: #ffc4be;
   --focus: #6bb8ec;
@@ -172,7 +172,7 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .tray .block { flex: 0 1 14rem; min-height: 3.2rem; margin: 0; border-radius: .4rem; }
 .tray .add { width: auto; border: 0; min-height: 3.2rem; padding: 0 .6rem; }
 .half[data-over] { background: var(--tint); box-shadow: 0 0 0 .5rem var(--tint), 0 0 0 calc(.5rem + 2px) var(--focus); border-radius: .2rem; }
-.day-area .body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+:is(.day-area, .list-page) .body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .task[data-dragged] { opacity: .4; }
 .ghost { position: fixed; z-index: 5; max-width: 12rem; padding: .5rem .7rem; border-radius: .4rem; background: var(--fill); color: var(--on-fill); font-weight: 500; transform: translate(-50%, -120%) rotate(-2deg); pointer-events: none; box-shadow: 0 6px 18px #0005; }
 
