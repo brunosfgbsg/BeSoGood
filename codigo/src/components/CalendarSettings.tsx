@@ -1,6 +1,7 @@
 import { shortDate, toDay } from '../lib/days'
 import { NEEDS_UPDATE, type Calendars } from '../lib/useCalendars'
 import { CalendarMark } from './Events'
+import { Next } from './icons'
 
 const ACCESS: Record<string, string> = {
   owner: 'Teu', writer: 'Partilhado contigo', writerWithoutPrivateAccess: 'Partilhado contigo',
@@ -27,7 +28,12 @@ export function CalendarSettings({ calendars }: { calendars: Calendars }) {
             <button className="small" disabled={busy} onClick={refresh}>Atualizar</button>
           </div>
           {error && <p className={error === NEEDS_UPDATE ? 'summary' : 'problem'}>{error}</p>}
-          <div>
+          <details className="fold">
+            <summary>
+              <Next />
+              <span>Calendários</span>
+              <small>{data.calendars.filter((c) => c.shown).length} de {data.calendars.length} à vista</small>
+            </summary>
             {data.calendars.map((calendar) => (
               <label className="toggle cal-choice" key={calendar.id}>
                 <CalendarMark calendar={calendar} />
@@ -35,12 +41,12 @@ export function CalendarSettings({ calendars }: { calendars: Calendars }) {
                 <input type="checkbox" role="switch" checked={calendar.shown} onChange={(e) => choose(calendar.id, e.target.checked)} />
               </label>
             ))}
-          </div>
-          <button className="text quiet" onClick={() => void forget()}>Desligar e apagar os compromissos</button>
-          <p className="hint">
-            Ficam só neste dispositivo: não vão para o GitHub nem para as cópias. Podes também{' '}
-            <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">retirar o acesso no Google</a>.
-          </p>
+            <button className="text quiet" onClick={() => void forget()}>Desligar e apagar os compromissos</button>
+            <p className="hint">
+              Ficam só neste dispositivo: não vão para o GitHub nem para as cópias. Podes também{' '}
+              <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">retirar o acesso no Google</a>.
+            </p>
+          </details>
         </>
       ) : (
         <>

@@ -200,6 +200,14 @@ try {
     // Desligar um calendário apaga o que estava guardado dele; sem autorização, voltar a ligá-lo pede para atualizar
     await tab('Definições').click()
     const choice = page.getByRole('switch', { name: /Trabalho/ })
+    // A lista começa recolhida; atualizar está sempre à vista
+    const list = page.locator('.fold summary')
+    await list.getByText('6 de 6 à vista').waitFor()
+    assert.equal(await choice.isVisible(), false)
+    assert.equal(await page.locator('dialog').getByRole('button', { name: 'Atualizar', exact: true }).isVisible(), true)
+    await list.scrollIntoViewIfNeeded()
+    await shot('definicoes-fechada')
+    await list.click()
     await choice.click()
     assert.equal((await stored(page)).events.some((e) => e.calendar === 'trabalho'), false)
     await choice.click()
@@ -294,6 +302,7 @@ try {
     await page.locator('dialog').getByRole('button', { name: 'Atualizar', exact: true }).click()
     await page.locator('.event', { hasText: 'Dentista' }).waitFor()
     await tab('Definições').click()
+    await page.locator('.fold summary').click()
     await page.getByRole('button', { name: 'Desligar e apagar os compromissos' }).click()
     await link.waitFor()
     assert.equal(await stored(page), undefined)
