@@ -31,13 +31,18 @@ export const hasAccess = () => !!access && Date.now() < access.until
 
 const home = () => new URL('.', location.href.split(/[?#]/)[0]).href
 
-/** Sai da app para a página do Google. Volta com a resposta no endereço, que `takeAnswer` lê. */
+/**
+ * Sai da app para a página do Google. Volta com a resposta no endereço, que `takeAnswer` lê.
+ * Mostra a escolha de conta, exceto ao renovar com uma conta que já funcionou. Se o último pedido ficou
+ * sem resposta (a conta errada dá um erro que não volta à app), mostra-a também.
+ */
 export function askGoogle(account?: string) {
   const state = crypto.randomUUID()
+  const known = account && !localStorage.getItem(ASKED)
   localStorage.setItem(ASKED, JSON.stringify({ state, at: Date.now() }))
   location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: CLIENT, redirect_uri: home(), response_type: 'token', scope: SCOPES.join(' '), state,
-    ...(account && { login_hint: account }),
+    ...(known ? { login_hint: account } : { prompt: 'select_account' }),
   })}`)
 }
 

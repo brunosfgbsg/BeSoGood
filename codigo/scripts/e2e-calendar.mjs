@@ -56,6 +56,8 @@ async function open(colorScheme, size = 'fechado') {
   await context.route('https://accounts.google.com/**', (route) => {
     const query = new URL(route.request().url()).searchParams
     google.asked.push(query)
+    // A conta errada: o Google mostra o erro na página dele e não volta à app
+    if (google.answer === 'mismatch') return route.fulfill({ contentType: 'text/html', body: 'Error 403: client_user_mismatch' })
     const back = google.answer === 'ok'
       ? { access_token: 'chave-secreta', expires_in: '3599', scope: google.scope ?? query.get('scope'), state: query.get('state') }
       : { error: 'access_denied', state: query.get('state') }
@@ -126,6 +128,12 @@ try {
     await shot('ligar')
     await link.click()
     await page.locator('dialog').getByText('Não autorizaste o acesso').waitFor()
+    // Conta errada: fecha-se a página do Google, e ao tentar outra vez escolhe-se a conta
+    google.answer = 'mismatch'
+    await link.click()
+    await page.getByText('client_user_mismatch').waitFor()
+    await page.goto(APP)
+    await tab('Definições').click()
     // Só uma das permissões
     Object.assign(google, { answer: 'ok', scope: 'https://www.googleapis.com/auth/calendar.events.readonly' })
     await link.click()
@@ -136,6 +144,7 @@ try {
 
     const query = google.asked.at(-1)
     assert.equal(query.get('redirect_uri'), APP)
+    assert.ok(google.asked.every((q) => q.get('prompt') === 'select_account'))
     assert.ok(query.get('scope').split(' ').every((s) => s.endsWith('.readonly')))
     // A autorização não fica no endereço, nem no histórico, nem guardada.
     assert.equal(page.url(), APP)
@@ -198,6 +207,7 @@ try {
     await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
     await page.locator('.cal-note', { hasText: 'Não foi possível ler: Casa.' }).waitFor()
     assert.equal(google.asked.at(-1).get('login_hint'), 'eu@exemplo.pt')
+    assert.equal(google.asked.at(-1).get('prompt'), null)
     await page.locator('.event', { hasText: 'Formação' }).first().waitFor()
     await page.locator('.event', { hasText: 'Cinema' }).waitFor()
     google.broken = null
@@ -208,6 +218,21 @@ try {
     await page.locator('.cal-note', { hasText: 'A autorização do Google acabou.' }).waitFor()
     await page.locator('.event', { hasText: 'Cinema' }).waitFor()
     google.status = 200
+
+    // Se a renovação ficar presa na conta errada, a tentativa seguinte volta a mostrar a escolha
+    google.answer = 'mismatch'
+    await page.locator('.cal-note').click()
+    await page.getByText('client_user_mismatch').waitFor()
+    await page.goto(APP)
+    google.answer = 'ok'
+    await tab('Definições').click()
+    await Promise.all([page.waitForRequest(/accounts\.google\.com/), page.getByRole('button', { name: 'Atualizar', exact: true }).click()])
+    await page.locator('dialog').waitFor({ state: 'detached' })
+    await page.locator('.event', { hasText: 'Cinema' }).waitFor()
+    assert.equal(google.asked.at(-1).get('prompt'), 'select_account')
+    await tab('Definições').click()
+    await page.locator('dialog').getByText('Atualizado hoje às 10:00').waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
 
     // Sem internet, e no dia seguinte
     await page.evaluate(() => navigator.serviceWorker.ready)
