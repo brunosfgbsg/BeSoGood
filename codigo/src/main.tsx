@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { keepFullHeight } from './lib/fullHeight'
 import { calendarsAvailable, takeAnswer } from './lib/google'
 import { lockUselessScroll } from './lib/scrollLock'
 import { watchSideBar } from './lib/sideBar'
@@ -15,6 +16,7 @@ const answer = calendarsAvailable ? takeAnswer() : null
 startTheme()
 
 watchSideBar()
+keepFullHeight()
 lockUselessScroll()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

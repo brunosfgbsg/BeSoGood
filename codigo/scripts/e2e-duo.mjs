@@ -28,6 +28,8 @@ try {
     const context = await browser.newContext({ locale: 'pt-PT', timezoneId: 'Europe/Lisbon', viewport: CLOSED, colorScheme, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
     const page = await context.newPage()
     page.setDefaultTimeout(6000)
+    // Como na app instalada
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }) })
     page.on('pageerror', (e) => errors.push(e.message))
     await page.clock.setFixedTime(new Date('2026-12-30T10:00:00Z'))
     const cdp = await context.newCDPSession(page)
@@ -106,9 +108,33 @@ try {
       await page.evaluate(() => scrollTo(0, 0))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ao alto, ${name}: sai do ecrã`)
       assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `ao alto, ${name}: scroll sem necessidade`)
+      const capsule = await page.locator('.tab-group').boundingBox()
+      const gap = TALL.height - capsule.y - capsule.height
+      assert.ok(gap >= 13 && gap <= 22, `ao alto, ${name}: a barra fica a ${gap} do fundo`)
       assert.equal(await page.locator('.refresh').filter({ visible: true }).count(), 1, `ao alto, ${name}: falta o botão Atualizar`)
       if (shots) await page.screenshot({ path: `${shots}/duo-ao-alto-${name.replace(' ', '-')}-${colorScheme}.png` })
     }
+    // Ao voltar do Google, o iOS mede o ecrã com menos 82: a página pede-lhe que meça outra vez, uma só vez, e repõe a etiqueta
+    const contents = await page.evaluate(async () => {
+      const meta = document.querySelector('meta[name=viewport]')
+      const seen = [meta.content]
+      const observer = new MutationObserver(() => seen.push(meta.content))
+      observer.observe(meta, { attributes: true })
+      const wait = () => new Promise((done) => setTimeout(done, 1300))
+      dispatchEvent(new Event('pageshow'))
+      await wait()
+      const whenFine = seen.length
+      const real = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+      Object.defineProperty(window, 'innerHeight', { value: 869, configurable: true })
+      dispatchEvent(new Event('pageshow'))
+      await wait()
+      Object.defineProperty(window, 'innerHeight', real)
+      observer.disconnect()
+      return { whenFine, seen }
+    })
+    assert.equal(contents.whenFine, 1, 'com a altura certa, não se mexe na etiqueta')
+    assert.equal(contents.seen.length, 3)
+    assert.equal(contents.seen[2], contents.seen[0])
     await tab('Definições').click()
     assert.ok((await page.locator('dialog').boundingBox()).y >= 82)
     await page.getByRole('button', { name: 'Fechar' }).click()

@@ -66,6 +66,8 @@ h1, h2, .number, .month { font-family: 'Barlow Condensed', Barlow, sans-serif; f
 }
 /* As páginas enchem o ecrã que a capa deixa livre, sem contas à parte: se o conteúdo cabe, não há scroll. */
 .cover { display: flex; flex-direction: column; }
+/* App instalada no iPhone: o ecrã inteiro, mesmo quando o iOS o mede com menos (ver lib/fullHeight.ts). */
+[data-app] .cover { min-height: 100lvh; }
 .book { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; }
 .page {
   background: var(--paper);
