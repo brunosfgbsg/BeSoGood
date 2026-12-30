@@ -1,16 +1,17 @@
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
   durationLabel, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES,
-  type Entry, type Half, type Slot, type Status, type Task,
+  type Entry, type Half, type PlacedTask, type Slot, type Status, type Task,
 } from '../lib/tasks'
 import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
 import { Check, Next, Plus, Previous } from './icons'
+import { PriorityMark } from './Priority'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
 import { Tray, zoneOf } from './Tray'
 
 interface Props extends TopBarProps {
-  tasks: Task[]
+  tasks: PlacedTask[]
   now: Day
   onOpen: (task: Task) => void
   status: (task: Task) => Status
@@ -38,15 +39,17 @@ export function WeekPage({ tasks, waiting, now, onOpen, status, onAdd, dragging,
         data-position={position}
         data-done={task.done || undefined}
         data-status={status(task)}
+        data-priority={task.priority || undefined}
         data-before={part > 1 || undefined}
         data-after={last < task.halves || undefined}
         data-dragged={drag?.task.id === task.id || undefined}
         onClick={() => onOpen(task)}
         {...handle(task, part)}
       >
-        <span className="title">{task.done && <Check />}{task.title}</span>
+        <span className="title">{task.done && <Check />}<PriorityMark task={task} />{task.title}</span>
         <span className="meta">
           {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
+          {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
           {task.deadline && <span className={late ? 'late' : undefined}>Limite {shortDate(task.deadline, now)}</span>}
         </span>
       </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { exportTasks, parse } from '../lib/backup'
-import { mergeTasks, type Task } from '../lib/tasks'
+import { accumulates, mergeTasks, setAccumulate, SHARED_SETTINGS, type Task } from '../lib/tasks'
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { installLatest, VERSION } from '../lib/updates'
 import type { Sync } from '../lib/useSync'
@@ -43,9 +43,10 @@ export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
     try {
       const { changed } = mergeTasks(tasks, parse(await file.text()))
       if (changed.length > 0 && !(await save(changed))) return
+      const count = changed.filter((task) => task.id !== SHARED_SETTINGS).length
       notify(
-        changed.length === 0 ? 'A cópia não tinha nada de novo'
-          : changed.length === 1 ? '1 tarefa importada' : `${changed.length} tarefas importadas`,
+        count === 0 ? 'A cópia não tinha nada de novo'
+          : count === 1 ? '1 tarefa importada' : `${count} tarefas importadas`,
       )
     } catch (error) {
       notify((error as Error).message)
@@ -70,6 +71,19 @@ export function SettingsDialog({ sync, tasks, save, notify, onClose }: Props) {
           ))}
         </div>
         {theme === 'auto' && <p className="hint">Segue o modo claro ou escuro deste dispositivo.</p>}
+      </section>
+
+      <section className="group">
+        <h3>Tarefas por concluir</h3>
+        <label className="toggle">
+          Acumular para o presente
+          <input type="checkbox" role="switch" checked={accumulates(tasks)}
+            onChange={(e) => void save([setAccumulate(tasks, e.target.checked)])} />
+        </label>
+        <p className="hint">
+          O que não foi concluído avança sozinho para o bloco atual. O bloco original fica guardado, e as tarefas voltam
+          a ele se desligares.{sync.repo && ' Vale para todos os teus dispositivos.'}
+        </p>
       </section>
 
       <SyncSettings sync={sync} onWriting={setWriting} />

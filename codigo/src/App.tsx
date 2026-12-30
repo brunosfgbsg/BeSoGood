@@ -7,14 +7,17 @@ import { TasksPage } from './components/TasksPage'
 import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { today, type Day } from './lib/days'
-import { changeTask, createTask, pending, statusOf, waiting, type Draft, type Slot, type Task } from './lib/tasks'
+import {
+  accumulates, changeTask, completion, createTask, pending, place, statusOf, waiting,
+  type Draft, type PlacedTask, type Slot, type Task,
+} from './lib/tasks'
 import { installLatest, watchForUpdates } from './lib/updates'
 import { useDrag } from './lib/useDrag'
 import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
 
 interface Toast { text: string; undo?: () => void }
-type Editing = { task: Task } | { start: Slot | null }
+type Editing = { task: PlacedTask } | { start: Slot | null; copy?: Draft }
 
 /** O dia e a hora certa, como «2026-12-30 14». Só muda quando muda a hora. */
 const clock = () => `${today()} ${new Date().getHours()}`
@@ -96,38 +99,50 @@ export function App() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  const change = async (task: Task, changes: Partial<Task>, message?: string) => {
-    const next = changeTask(task, changes)
-    if (!(await save([next]))) return
-    if (message) {
-      const { updatedAt: _, ...before } = task
-      notify(message, () => void save([changeTask(next, before)]))
-    }
+  // O que se vê. Para gravar, parte-se sempre da tarefa original, e não da que avançou.
+  const shown: PlacedTask[] | null = tasks && (accumulates(tasks) ? tasks.map((task) => place(task, now, hour)) : tasks)
+
+  const change = async (task: Task, changes: Partial<Task>, message?: string): Promise<boolean> => {
+    const original = tasks?.find((t) => t.id === task.id) ?? task
+    const next = changeTask(original, changes)
+    if (!(await save([next]))) return false
+    if (message) notify(message, () => void save([changeTask({ ...original, updatedAt: next.updatedAt }, {})]))
+    return true
   }
 
-  const move: Move = (task, start) => void change(task, { start }, movedText(start))
-  const dragging = useDrag((task, part, zone) => tasks && drop(tasks, move, task, part, zone))
+  const move: Move = (task, start) => void change(task, { start, doneIn: undefined }, movedText(start))
+  const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone))
 
-  if (!tasks) return null
+  if (!tasks || !shown) return null
+
+  /** Se não se mexeu no dia de uma tarefa que avançou, o bloco original fica como estava. */
+  const edits = (task: PlacedTask, { start, ...draft }: Draft): Partial<Task> =>
+    start?.day === task.start?.day && start?.half === task.start?.half ? draft : { ...draft, start, doneIn: undefined }
 
   const submit = async (draft: Draft, done?: boolean) => {
     if (!editing) return
-    const task = 'task' in editing ? changeTask(editing.task, done === undefined ? draft : { ...draft, done }) : createTask(draft)
-    if (!(await save([task]))) return
+    if ('task' in editing) {
+      const { task } = editing
+      const changes = edits(task, draft)
+      const saved = await change(
+        task,
+        done === undefined ? changes : { ...completion('start' in changes ? { ...task, carriedFrom: undefined } : task, done, now, hour), ...changes },
+        done ? 'Tarefa concluída' : undefined,
+      )
+      if (saved) setEditing(null)
+      return
+    }
+    if (!(await save([createTask(draft)]))) return
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
     setEditing(null)
-    if (done && 'task' in editing) {
-      const { done: before } = editing.task
-      notify('Tarefa concluída', () => void save([changeTask(task, { done: before })]))
-    }
   }
 
   const leave = async (draft: Draft) => {
     if (!editing) return
     if ('task' in editing) {
       setEditing(null)
-      await change(editing.task, draft, 'Alterações guardadas')
+      await change(editing.task, edits(editing.task, draft), 'Alterações guardadas')
       return
     }
     const task = createTask(draft)
@@ -142,12 +157,12 @@ export function App() {
     await change(task, { deleted: true }, 'Tarefa apagada')
   }
 
-  const toPlace = waiting(tasks, now, hour)
+  const toPlace = waiting(shown, now, hour)
 
   const actions = {
-    onOpen: (task: Task) => setEditing({ task }),
-    onToggle: (task: Task) => void change(task, { done: !task.done }, task.done ? undefined : 'Tarefa concluída'),
-    status: (task: Task) => statusOf(task, now, hour),
+    onOpen: (task: PlacedTask) => setEditing({ task }),
+    onToggle: (task: PlacedTask) => void change(task, completion(task, !task.done, now, hour), task.done ? undefined : 'Tarefa concluída'),
+    status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
   const bar = {
@@ -163,7 +178,7 @@ export function App() {
       <main className="book">
         <DayPage
           {...actions}
-          tasks={tasks}
+          tasks={shown}
           {...bar}
           now={now}
           onAdd={(start) => setEditing({ start })}
@@ -171,11 +186,11 @@ export function App() {
           dragging={dragging}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <TasksPage {...actions} dragging={dragging} tasks={tasks} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} dragging={dragging} tasks={shown} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
-            tasks={tasks}
+            tasks={shown}
             now={now}
             onOpen={actions.onOpen}
             status={actions.status}
@@ -197,7 +212,7 @@ export function App() {
         </button>
         <button aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
           Tarefas
-          {pending(tasks).length > 0 && <span className="count">{pending(tasks).length}</span>}
+          {pending(shown).length > 0 && <span className="count">{pending(shown).length}</span>}
         </button>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
         <SettingsButton sync={sync} onSettings={bar.onSettings} />
@@ -229,13 +244,16 @@ export function App() {
 
       {editing && (
         <TaskDialog
+          key={'copy' in editing ? 'copia' : 'tarefa'}
           task={'task' in editing ? editing.task : null}
+          copy={('copy' in editing && editing.copy) || null}
           start={'task' in editing ? editing.task.start : editing.start}
           suggestedDay={day >= now ? day : now}
           onClose={() => setEditing(null)}
           onSave={submit}
           onLeave={leave}
           onDelete={remove}
+          onDuplicate={(draft) => setEditing({ start: draft.start, copy: draft })}
         />
       )}
       {settingsOpen && (

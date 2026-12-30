@@ -73,7 +73,7 @@ try {
 
   // Tocar continua a abrir; tocar num meio dia vazio escreve lá
   await block(page, cell(page, '29', 0), 'Ligar').click()
-  await page.getByText('Editar tarefa').waitFor()
+  await page.getByRole('dialog', { name: 'Editar tarefa' }).waitFor()
   await page.getByRole('button', { name: 'Fechar' }).click()
   await cell(page, '2027-01-01', 1).locator('.fill').click()
   assert.equal(await page.getByLabel('Dia em que a faço').inputValue(), '2027-01-01')

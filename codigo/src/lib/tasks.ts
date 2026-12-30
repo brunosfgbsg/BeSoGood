@@ -4,6 +4,9 @@ import { addDays, isDay, isWeekend, startOfWeek, type Day } from './days'
 export type Half = 0 | 1
 export interface Slot { day: Day; half: Half }
 
+export type Priority = 0 | 1 | 2 | 3
+export const PRIORITY_NAMES = ['Normal', 'Importante', 'Muito importante', 'Urgente'] as const
+
 export interface Task {
   id: string
   title: string
@@ -15,13 +18,19 @@ export interface Task {
   /** Duração em meios dias. */
   halves: number
   done: boolean
+  /** 0 ou nada: normal. As tarefas antigas não têm este campo. */
+  priority?: Priority
+  /** Onde fica, no modo «Acumular para o presente», se foi concluída depois de ter avançado. */
+  doneIn?: Slot
+  /** Só no registo das definições partilhadas. */
+  accumulate?: boolean
   /** As apagadas ficam marcadas, para a sincronização não as trazer de volta. */
   deleted: boolean
   createdAt: number
   updatedAt: number
 }
 
-export type Draft = Pick<Task, 'title' | 'notes' | 'deadline' | 'start' | 'halves'>
+export type Draft = Pick<Task, 'title' | 'notes' | 'deadline' | 'start' | 'halves' | 'priority'>
 
 export const HALF_NAMES = ['Manhã', 'Tarde'] as const
 export const HALF_HOURS = ['09-13', '14-18'] as const
@@ -88,24 +97,27 @@ export type Status = 'done' | 'late' | 'now' | 'next' | 'unplanned'
 
 const STARTS = [9, 14] as const
 const ENDS = [13, 18] as const
+const hasPassed = (slot: Slot, hours: readonly [number, number], day: Day, hour: number) =>
+  slot.day < day || (slot.day === day && hour >= hours[slot.half])
 
 /** Em que ponto está uma tarefa, a esta hora: conta o meio dia em que começa e aquele em que acaba. */
-export function statusOf(task: Task, day: Day, hour: number): Status {
+export function statusOf(task: PlacedTask, day: Day, hour: number): Status {
   if (task.done) return 'done'
   // Com data limite, é ela que conta; sem ela, conta o fim do bloco planeado.
   if (task.deadline && task.deadline < day) return 'late'
   const end = endOf(task)
   if (!task.start || !end) return 'unplanned'
-  const passed = (slot: Slot, hours: readonly [number, number]) =>
-    slot.day < day || (slot.day === day && hour >= hours[slot.half])
+  const passed = (slot: Slot, hours: readonly [number, number]) => hasPassed(slot, hours, day, hour)
+  if (task.carriedFrom) return 'now'
   if (!task.deadline && passed(end, ENDS)) return 'late'
   return passed(task.start, STARTS) ? 'now' : 'next'
 }
 
-const byDeadline = (a: Task, b: Task) =>
+const byUrgency = (a: Task, b: Task) =>
+  (b.priority ?? 0) - (a.priority ?? 0) ||
   (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt - b.createdAt
 
-export interface Entry { task: Task; part: number }
+export interface Entry { task: PlacedTask; part: number }
 
 /** O que está escrito num meio dia: primeiro o que falta fazer. */
 export function entriesAt(tasks: Task[], slot: Slot): Entry[] {
@@ -115,31 +127,78 @@ export function entriesAt(tasks: Task[], slot: Slot): Entry[] {
     const index = slotsOf(task).findIndex((s) => s.day === slot.day && s.half === slot.half)
     if (index >= 0) entries.push({ task, part: index + 1 })
   }
-  return entries.sort((a, b) => Number(a.task.done) - Number(b.task.done) || byDeadline(a.task, b.task))
+  return entries.sort((a, b) => Number(a.task.done) - Number(b.task.done) || byUrgency(a.task, b.task))
 }
 
-export const overdue = (tasks: Task[], now: Day) => tasks.filter((t) => isOverdue(t, now)).sort(byDeadline)
+export const overdue = (tasks: Task[], now: Day) => tasks.filter((t) => isOverdue(t, now)).sort(byUrgency)
 
 export const unplanned = (tasks: Task[]) =>
-  tasks.filter((t) => !t.deleted && !t.done && !t.start).sort(byDeadline)
+  tasks.filter((t) => !t.deleted && !t.done && !t.start).sort(byUrgency)
 
 const slotKey = ({ start }: Task) => (start ? `${start.day}${start.half}` : '9999')
 
 /** Tudo o que falta fazer, pela ordem em que está planeado. */
 export const pending = (tasks: Task[]) =>
-  tasks.filter((t) => !t.deleted && !t.done).sort((a, b) => slotKey(a).localeCompare(slotKey(b)) || byDeadline(a, b))
+  tasks.filter((t) => !t.deleted && !t.done).sort((a, b) => slotKey(a).localeCompare(slotKey(b)) || byUrgency(a, b))
 
 /** À espera de um bloco: as que ficaram por fazer num bloco que já passou e as que não têm nenhum. */
 export const waiting = (tasks: Task[], day: Day, hour: number) => {
   const missed = (task: Task) => {
     const end = endOf(task)
-    return !!end && (end.day < day || (end.day === day && hour >= ENDS[end.half]))
+    return !!end && hasPassed(end, ENDS, day, hour)
   }
   return [...pending(tasks).filter(missed), ...unplanned(tasks)]
 }
 
 export const completed = (tasks: Task[]) =>
   tasks.filter((t) => !t.deleted && t.done).sort((a, b) => b.updatedAt - a.updatedAt)
+
+/** Uma tarefa como se mostra. As que avançaram dizem de onde vieram; isto nunca se grava. */
+export type PlacedTask = Task & { carriedFrom?: Slot }
+
+/** O bloco em que estamos ou, fora de horas e ao fim de semana, o próximo. */
+export function currentSlot(day: Day, hour: number): Slot {
+  let slot: Slot = hour < ENDS[0] ? { day, half: 0 } : { day, half: 1 }
+  if (hour >= ENDS[1]) slot = { day: addDays(day, 1), half: 0 }
+  while (isWeekend(slot.day)) slot = { day: addDays(slot.day, 1), half: 0 }
+  return slot
+}
+
+/**
+ * «Acumular para o presente»: o que ficou por fazer num bloco que já acabou mostra-se no atual.
+ * É só uma forma de ver. O bloco escolhido continua gravado em `start`, e volta ao desligar o modo.
+ */
+export function place(task: Task, day: Day, hour: number): PlacedTask {
+  if (task.deleted || !task.start) return task
+  if (task.done) return task.doneIn ? { ...task, start: task.doneIn } : task
+  if (!hasPassed(endOf(task)!, ENDS, day, hour)) return task
+  return { ...task, start: currentSlot(day, hour), carriedFrom: task.start }
+}
+
+/** O que muda ao concluir ou reabrir. Uma que avançou acaba no meio dia em que foi concluída. */
+export const completion = (task: PlacedTask, done: boolean, day: Day, hour: number): Partial<Task> => ({
+  done,
+  doneIn: done && task.carriedFrom
+    ? startFor(task.halves, task.halves, { day, half: hour < ENDS[0] ? 0 : 1 })
+    : undefined,
+})
+
+/**
+ * As definições partilhadas entre dispositivos vão num registo com a forma de uma tarefa apagada:
+ * sincroniza-se e junta-se como as outras, e as versões anteriores da app ignoram-no.
+ */
+export const SHARED_SETTINGS = 'definicoes'
+
+export const accumulates = (tasks: Task[]) => !!tasks.find((t) => t.id === SHARED_SETTINGS)?.accumulate
+
+export function setAccumulate(tasks: Task[], accumulate: boolean, now = Date.now()): Task {
+  const existing = tasks.find((t) => t.id === SHARED_SETTINGS)
+  if (existing) return changeTask(existing, { accumulate }, now)
+  return {
+    id: SHARED_SETTINGS, title: '', notes: '', deadline: null, start: null, halves: 1,
+    done: false, deleted: true, createdAt: now, updatedAt: now, accumulate,
+  }
+}
 
 export function createTask(draft: Draft, now = Date.now()): Task {
   return { ...draft, id: crypto.randomUUID(), done: false, deleted: false, createdAt: now, updatedAt: now }
@@ -183,13 +242,18 @@ export function mergeTasks(current: Task[], incoming: Task[]): { tasks: Task[]; 
 export function isTask(value: unknown): value is Task {
   if (typeof value !== 'object' || value === null) return false
   const t = value as Record<string, unknown>
-  const start = t.start as Record<string, unknown> | null
+  const isSlot = (value: unknown) => {
+    const slot = value as Record<string, unknown> | null
+    return typeof slot === 'object' && slot !== null && isDay(slot.day) && (slot.half === 0 || slot.half === 1)
+  }
   return (
     typeof t.id === 'string' && t.id !== '' &&
     typeof t.title === 'string' && typeof t.notes === 'string' &&
     (t.deadline === null || isDay(t.deadline)) &&
-    (start === null ||
-      (typeof start === 'object' && isDay(start.day) && (start.half === 0 || start.half === 1))) &&
+    (t.start === null || isSlot(t.start)) &&
+    (t.doneIn === undefined || isSlot(t.doneIn)) &&
+    (t.priority === undefined || [0, 1, 2, 3].includes(t.priority as number)) &&
+    (t.accumulate === undefined || typeof t.accumulate === 'boolean') &&
     Number.isInteger(t.halves) && (t.halves as number) >= 1 && (t.halves as number) <= MAX_HALVES &&
     typeof t.done === 'boolean' && typeof t.deleted === 'boolean' &&
     Number.isFinite(t.createdAt) && Number.isFinite(t.updatedAt)

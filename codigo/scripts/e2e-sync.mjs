@@ -114,6 +114,22 @@ try {
     return (await mac.page.locator('.day .title', { hasText: 'Depois de reabrir' }).count()) === 1
   })
 
+  // O modo «Acumular para o presente» vale para todos os dispositivos
+  const mode = (page) => page.getByRole('switch', { name: 'Acumular para o presente' })
+  await settings(phone.page)
+  await mode(phone.page).click()
+  await phone.page.getByRole('button', { name: 'Sincronizar agora' }).click()
+  await phone.page.getByText('Está tudo sincronizado').waitFor()
+  await close(phone.page)
+  await settings(mac.page)
+  assert.equal(await mode(mac.page).isChecked(), false)
+  await assertSoon(async () => {
+    await mac.page.getByRole('button', { name: 'Sincronizar agora' }).click()
+    await mac.page.getByText('Está tudo sincronizado').waitFor()
+    return mode(mac.page).isChecked()
+  })
+  await close(mac.page)
+
   // Chave cancelada no GitHub: avisa e continua a funcionar no dispositivo
   delete github.tokens.github_pat_a
   await add(phone.page, 'Com a chave cancelada')

@@ -5,10 +5,14 @@ interface Props {
   onClose: () => void
   /** Ao tocar fora da janela. */
   onOutside?: () => void
+  /** Sem cabeçalho: a janela traz o seu. */
+  compact?: boolean
+  /** Não põe o cursor no primeiro campo ao abrir. */
+  calm?: boolean
   children: React.ReactNode
 }
 
-export function Dialog({ title, onClose, onOutside, children }: Props) {
+export function Dialog({ title, onClose, onOutside, compact, calm, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOutside = useRef(false)
   const isOutside = (e: React.MouseEvent) => {
@@ -19,12 +23,15 @@ export function Dialog({ title, onClose, onOutside, children }: Props) {
   useEffect(() => {
     const dialog = ref.current!
     if (!dialog.open) dialog.showModal()
+    if (calm) dialog.focus()
     return () => dialog.close()
   }, [])
   return (
     <dialog
       ref={ref}
       aria-label={title}
+      tabIndex={-1}
+      className={compact ? 'compact' : undefined}
       onPointerDown={(e) => {
         startedOutside.current = isOutside(e)
       }}
@@ -36,10 +43,12 @@ export function Dialog({ title, onClose, onOutside, children }: Props) {
         onClose()
       }}
     >
-      <div className="sheet-head">
-        <h2>{title}</h2>
-        <button type="button" className="text" onClick={onClose}>Fechar</button>
-      </div>
+      {!compact && (
+        <div className="sheet-head">
+          <h2>{title}</h2>
+          <button type="button" className="text" onClick={onClose}>Fechar</button>
+        </div>
+      )}
       {children}
     </dialog>
   )

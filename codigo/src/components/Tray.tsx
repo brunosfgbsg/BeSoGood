@@ -2,6 +2,7 @@ import { durationLabel, HALF_NAMES, startFor, type Slot, type Status, type Task 
 import { longDate, shortDate, type Day } from '../lib/days'
 import type { Drag, Handle } from '../lib/useDrag'
 import { Plus } from './icons'
+import { PriorityMark } from './Priority'
 
 const UNPLANNED = 'unplanned'
 
@@ -45,9 +46,9 @@ export function Tray({ tasks, now, drag, handle, status, onOpen, onAdd }: Props)
       <div>
         {tasks.map((task) => (
           <button key={task.id} className="block" data-dragged={drag?.task.id === task.id || undefined}
-            data-status={status(task)}
+            data-status={status(task)} data-priority={task.priority || undefined}
             onClick={() => onOpen(task)} {...handle(task, 0)}>
-            <span className="title">{task.title}</span>
+            <span className="title"><PriorityMark task={task} />{task.title}</span>
             <span className="meta">
               {task.start && <span>Estava para {shortDate(task.start.day, now)}</span>}
               {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}

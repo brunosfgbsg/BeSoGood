@@ -3,7 +3,7 @@ import { nextVersion } from '../scripts/bump.mjs'
 import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
-  changeTask, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
+  accumulates, changeTask, completion, currentSlot, isTask, pending, place, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
   slotsOf, startFor, statusOf, waiting, type Draft, type Half,
 } from '../src/lib/tasks'
 
@@ -119,4 +119,54 @@ test('arrastar uma parte da tarefa leva o resto atrás', () => {
   expect(startFor(2, 2, at('2027-01-11', 0))).toEqual(at('2027-01-08', 1))
   // Largada num fim de semana, a tarefa fica mesmo lá
   expect(startFor(2, 2, at('2027-01-09', 1))).toEqual(at('2027-01-09', 0))
+})
+
+test('o bloco atual, ou o próximo fora de horas e ao fim de semana', () => {
+  expect(currentSlot('2026-12-30', 7)).toEqual(at('2026-12-30', 0))
+  expect(currentSlot('2026-12-30', 13)).toEqual(at('2026-12-30', 1))
+  expect(currentSlot('2026-12-30', 18)).toEqual(at('2026-12-31', 0))
+  expect(currentSlot('2027-01-01', 19)).toEqual(at('2027-01-04', 0))
+  expect(currentSlot('2027-01-02', 15)).toEqual(at('2027-01-04', 0))
+})
+
+test('acumular: só avança o que ficou por fazer, e o original não muda', () => {
+  const missed = createTask(draft({ start: at('2026-12-28', 0), halves: 2 }))
+  const placed = place(missed, '2026-12-30', 15)
+  expect(placed).toEqual({ ...missed, start: at('2026-12-30', 1), carriedFrom: at('2026-12-28', 0) })
+  expect(missed.start).toEqual(at('2026-12-28', 0))
+  expect(statusOf(placed, '2026-12-30', 15)).toBe('now')
+  expect(statusOf(place(missed, '2026-12-30', 20), '2026-12-30', 20)).toBe('now')
+  expect(statusOf(place({ ...missed, deadline: '2026-12-29' }, '2026-12-30', 15), '2026-12-30', 15)).toBe('late')
+  // A meio, no futuro, sem dia, concluída ou apagada: fica onde está
+  for (const [task, day, hour] of [
+    [missed, '2026-12-28', 15], [missed, '2026-12-27', 9], [createTask(draft()), '2026-12-30', 15],
+    [{ ...missed, done: true }, '2026-12-30', 15], [{ ...missed, deleted: true }, '2026-12-30', 15],
+  ] as const) expect(place(task, day, hour)).toBe(task)
+})
+
+test('acumular: concluída, fica onde foi concluída só enquanto o modo está ligado', () => {
+  const missed = createTask(draft({ start: at('2026-12-28', 0) }))
+  const done = changeTask(missed, completion(place(missed, '2026-12-30', 20), true, '2026-12-30', 20))
+  expect(done.start).toEqual(at('2026-12-28', 0))
+  expect(place(done, '2027-01-05', 10).start).toEqual(at('2026-12-30', 1))
+  expect(completion(done, false, '2026-12-30', 20)).toEqual({ done: false, doneIn: undefined })
+  expect(completion(missed, true, '2026-12-28', 10).doneIn).toBeUndefined()
+})
+
+test('a escolha do modo vai com as tarefas, sem aparecer entre elas', () => {
+  const on = setAccumulate([], true, 100)
+  expect(isTask(on)).toBe(true)
+  expect(accumulates([on])).toBe(true)
+  expect(pending([on])).toEqual([])
+  const off = setAccumulate([on], false, 50)
+  expect(accumulates(mergeTasks([on], [off]).tasks)).toBe(false)
+  expect(parse(serialize([off]))).toEqual([off])
+})
+
+test('no mesmo meio dia, a prioridade decide a ordem', () => {
+  const start = at('2026-12-29', 0)
+  const normal = createTask(draft({ start, deadline: '2026-12-29' }), 1)
+  const urgent = createTask(draft({ start, priority: 3 }), 2)
+  expect(entriesAt([normal, urgent], start).map((e) => e.task)).toEqual([urgent, normal])
+  expect(isTask({ ...urgent, priority: 4 })).toBe(false)
 })

@@ -1,7 +1,8 @@
 import { shortDate, weekdayShort, type Day } from '../lib/days'
-import { durationLabel, endsAfterDeadline, HALF_NAMES, isOverdue, type Status, type Task } from '../lib/tasks'
+import { durationLabel, endsAfterDeadline, HALF_NAMES, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
 import type { Handle } from '../lib/useDrag'
 import { Check } from './icons'
+import { PriorityMark } from './Priority'
 
 interface DragProps { dragged?: boolean; handle?: ReturnType<Handle> }
 
@@ -12,7 +13,7 @@ export interface TaskActions {
 }
 
 interface Props extends TaskActions, DragProps {
-  task: Task
+  task: PlacedTask
   now: Day
   /** Em que meio dia da tarefa estamos, quando ela ocupa vários. */
   part?: number
@@ -24,7 +25,7 @@ interface Props extends TaskActions, DragProps {
 export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, dragged, handle, children }: Props) {
   const late = !task.done && !!task.deadline && (task.deadline < now || endsAfterDeadline(task))
   return (
-    <li className="task" data-status={status(task)} data-done={task.done || undefined}
+    <li className="task" data-status={status(task)} data-priority={task.priority || undefined} data-done={task.done || undefined}
       data-dragged={dragged || undefined}>
       <button
         className="tick"
@@ -36,7 +37,7 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
         <span>{task.done && <Check />}</span>
       </button>
       <button className="body" onClick={() => onOpen(task)} {...handle}>
-        <span className="title">{task.title}</span>
+        <span className="title"><PriorityMark task={task} />{task.title}</span>
         <span className="meta">
           {showStart && task.start && (
             <span>
@@ -47,6 +48,7 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
             {durationLabel(task.halves)}
             {part && task.halves > 1 ? `, parte ${part} de ${task.halves}` : ''}
           </span>
+          {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
           {task.deadline && (
             <span className={late ? 'late' : undefined}>
               {!task.done && !isOverdue(task, now) && endsAfterDeadline(task)
