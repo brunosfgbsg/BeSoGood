@@ -150,7 +150,8 @@ summary { padding: .6rem 0; color: var(--soft); cursor: pointer; }
 
 /* Separadores e avisos */
 .tabs { position: fixed; inset: auto 0 0; display: flex; background: var(--cover); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-.tabs button { flex: 1; height: 4rem; color: #d5e4e0; font-weight: 500; }
+.tabs .settings { display: none; }
+.tabs button:not(.settings) { flex: 1; height: 4rem; color: #d5e4e0; font-weight: 500; }
 .tabs [aria-current] { color: #fff; font-weight: 600; box-shadow: inset 0 4px #fff; }
 .count { margin-left: .4rem; padding: .05rem .5rem; border-radius: 1rem; background: #fff; color: var(--cover); font-size: .9rem; font-weight: 600; }
 .notices { position: fixed; inset: auto 1rem calc(4.75rem + env(safe-area-inset-bottom)); display: grid; gap: .5rem; justify-items: center; pointer-events: none; }
@@ -261,4 +262,52 @@ textarea { resize: vertical; display: block; }
   .wday-name:hover { text-decoration: underline; }
   .icon:hover, .week button:not([aria-current]):hover { background: var(--tint); }
   .add:hover, .body:hover .title { color: var(--ink); text-decoration-line: underline; }
+}
+
+/* iPhone Duo: a hora e a bateria ficam numa coluna ao lado (ver lib/sideBar.ts).
+   Os separadores passam para lá, por baixo delas, e a coluna tem a cor da página. */
+:root[data-side] {
+  --left: env(safe-area-inset-left);
+  --right: env(safe-area-inset-right);
+  --bottom: env(safe-area-inset-bottom);
+  --status-end: 166px; /* fechado: câmara, hora e bateria */
+}
+[data-side], [data-side] body { background: var(--paper); }
+[data-side] .bar .settings, [data-side] .segments.switch { display: none; }
+[data-side] .cover, [data-side] .cover[data-view] { padding: env(safe-area-inset-top) var(--right) 0 var(--left); }
+[data-side] .page, [data-side] .cover[data-view] .page { min-height: calc(100dvh - env(safe-area-inset-top)); padding-bottom: calc(1rem + var(--bottom)); border-radius: 0; }
+/* Os indicadores estão centrados a 48px da beira do ecrã, e os separadores alinham com eles. */
+[data-side] .tabs {
+  display: flex; flex-direction: column; gap: .4rem;
+  inset: 0 0 0 auto; width: var(--right);
+  padding: 186px 12px calc(.4rem + var(--bottom)) 0;
+  background: none;
+}
+[data-side] .tabs button:not(.settings) { flex: 0 1 4.6rem; height: auto; min-height: 3rem; padding: .3rem .1rem; font-size: 1rem; line-height: 1.15; color: var(--ink); border-radius: .5rem; }
+[data-side] .tabs button[aria-current] { background: var(--fill); color: var(--on-fill); box-shadow: none; }
+[data-side] .count { display: block; width: fit-content; margin: .25rem auto 0; background: var(--fill); color: var(--on-fill); }
+[data-side] [aria-current] .count { background: var(--on-fill); color: var(--fill); }
+[data-side] .tabs .settings { display: grid; flex: none; margin: auto auto 0; color: var(--soft); }
+/* O iOS desenha os indicadores a branco. No modo claro precisam de um fundo escuro por trás. */
+[data-side]:not([data-theme='dark']) .tabs::before { content: ''; position: absolute; top: 18px; right: 15px; width: 66px; height: calc(var(--status-end) - 18px); border-radius: 33px; background: var(--fill); }
+[data-side] .notices { inset: auto calc(1rem + var(--right)) calc(1rem + var(--bottom)) calc(1rem + var(--left)); }
+[data-side='left'] .tabs { inset: 0 auto 0 0; width: var(--left); padding-left: 12px; padding-right: 0; }
+[data-side='left']:not([data-theme='dark']) .tabs::before { right: auto; left: 15px; }
+
+@media (max-width: 759px) {
+  [data-side='right'] .page { padding-right: .6rem; }
+  [data-side='left'] .page { padding-left: .6rem; }
+  [data-side] dialog { width: calc(100% - var(--left) - var(--right)); margin: auto var(--right) 0 var(--left); }
+  /* A semana inteira cabe na altura do ecrã. */
+  [data-side] .week-page { display: flex; flex-direction: column; padding-bottom: var(--bottom); }
+  [data-side] .week-area, [data-side] .grid { flex: 1; display: flex; flex-direction: column; }
+  [data-side] .wday { flex: 1 0 auto; min-height: 3.5rem; }
+  [data-side] .week-page .block { padding: .2rem .45rem; }
+  [data-side] .week-page .block .title { -webkit-line-clamp: 2; }
+}
+@media (min-width: 760px) {
+  :root[data-side] { --status-end: 112px; } /* aberto, a câmara não está nesta coluna */
+  /* Aberto, «Por planear» já está à vista ao lado do dia. */
+  [data-side] .tabs button:nth-child(3) { display: none; }
+  [data-side] .cover[data-view='unplanned'] .tabs button:first-child { background: var(--fill); color: var(--on-fill); font-weight: 600; }
 }

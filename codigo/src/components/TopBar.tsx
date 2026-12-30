@@ -30,10 +30,16 @@ export function TopBar({ view, day, onDay, onView, attention, onSettings }: TopB
         <button aria-pressed={view === 'day'} onClick={() => onView('day')}>Dia</button>
         <button aria-pressed={view === 'week'} onClick={() => onView('week')}>Semana</button>
       </div>
-      <button className="icon" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
-        data-attention={attention || undefined} onClick={onSettings}>
-        <Settings />
-      </button>
+      <SettingsButton attention={attention} onSettings={onSettings} />
     </div>
+  )
+}
+
+export function SettingsButton({ attention, onSettings }: Pick<TopBarProps, 'attention' | 'onSettings'>) {
+  return (
+    <button className="icon settings" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
+      data-attention={attention || undefined} onClick={onSettings}>
+      <Settings />
+    </button>
   )
 }

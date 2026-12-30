@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { DayPage } from './components/DayPage'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog } from './components/TaskDialog'
-import type { View } from './components/TopBar'
+import { SettingsButton, type View } from './components/TopBar'
 import { UnplannedPage } from './components/UnplannedPage'
 import { WeekPage } from './components/WeekPage'
 import { longDate, today, type Day } from './lib/days'
@@ -166,6 +166,8 @@ export function App() {
           Por planear
           {unplanned(tasks).length > 0 && <span className="count">{unplanned(tasks).length}</span>}
         </button>
+        {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
+        <SettingsButton attention={bar.attention} onSettings={bar.onSettings} />
       </nav>
 
       <div className="notices" role="status">

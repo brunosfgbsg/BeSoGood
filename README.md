@@ -20,6 +20,7 @@ CHROME=/caminho/do/chrome node scripts/e2e.mjs          # percorre a app sem int
 CHROME=/caminho/do/chrome node scripts/e2e-week.mjs     # vista da semana e arrastar tarefas
 CHROME=/caminho/do/chrome node scripts/e2e-sync.mjs     # dois dispositivos com um GitHub a fingir
 CHROME=/caminho/do/chrome node scripts/e2e-update.mjs   # atualiza de uma versão para a seguinte
+CHROME=/caminho/do/chrome node scripts/e2e-duo.mjs      # iPhone Duo, fechado e aberto
 ```
 
 ## Nova versão
