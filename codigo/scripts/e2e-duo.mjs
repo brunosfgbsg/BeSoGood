@@ -105,6 +105,8 @@ try {
       }
       await page.evaluate(() => scrollTo(0, 0))
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `ao alto, ${name}: sai do ecrã`)
+      assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `ao alto, ${name}: scroll sem necessidade`)
+      assert.equal(await page.locator('.refresh').filter({ visible: true }).count(), 1, `ao alto, ${name}: falta o botão Atualizar`)
       if (shots) await page.screenshot({ path: `${shots}/duo-ao-alto-${name.replace(' ', '-')}-${colorScheme}.png` })
     }
     await tab('Definições').click()

@@ -20,9 +20,9 @@ interface Props extends TaskActions, TopBarProps {
 }
 
 export function DayPage({
-  tasks, day, now, onDay, onAdd, choice, dragging, onToday, onView, sync, onSettings, ...actions
+  tasks, day, now, onDay, onAdd, choice, dragging, onToday, onView, sync, onSettings, refresh, ...actions
 }: Props) {
-  const bar = { onView, sync, onSettings }
+  const bar = { onView, sync, onSettings, refresh }
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const past = day === now ? overdue(tasks, now) : []
   const { drag, handle, isDragging } = dragging

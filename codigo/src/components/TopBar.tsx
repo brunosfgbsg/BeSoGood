@@ -1,6 +1,6 @@
 import { monthYear, type Day } from '../lib/days'
 import type { SyncStatus } from '../lib/useSync'
-import { Calendar, Settings } from './icons'
+import { Calendar, Refresh, Settings } from './icons'
 import { SyncNote } from './SyncNote'
 
 export type View = 'day' | 'week' | 'tasks'
@@ -11,6 +11,8 @@ export interface TopBarProps {
   onView: (view: View) => void
   sync: SyncStatus
   onSettings: () => void
+  /** Vai buscar o que mudou nas tarefas e nos compromissos. */
+  refresh: { run: () => void; busy: boolean }
 }
 
 const DayInput = ({ day, onDay }: Pick<TopBarProps, 'day' | 'onDay'>) => (
@@ -31,7 +33,7 @@ export const PickDay = (props: Pick<TopBarProps, 'day' | 'onDay'>) => (
   </label>
 )
 
-export function TopBar({ view, day, onDay, onView, sync, onSettings }: TopBarProps & { view: 'day' | 'week' }) {
+export function TopBar({ view, day, onDay, onView, sync, onSettings, refresh }: TopBarProps & { view: 'day' | 'week' }) {
   return (
     <div className="bar">
       <label className="month">
@@ -44,17 +46,24 @@ export function TopBar({ view, day, onDay, onView, sync, onSettings }: TopBarPro
         <button aria-pressed={view === 'day'} onClick={() => onView('day')}>Dia</button>
         <button aria-pressed={view === 'week'} onClick={() => onView('week')}>Semana</button>
       </div>
-      <SettingsButton sync={sync} onSettings={onSettings} />
+      <Tools sync={sync} onSettings={onSettings} refresh={refresh} />
     </div>
   )
 }
 
-export function SettingsButton({ sync, onSettings }: Pick<TopBarProps, 'sync' | 'onSettings'>) {
+/** «Atualizar» e «Definições»: juntos em todas as vistas, no cabeçalho ou ao pé dos separadores. */
+export function Tools({ sync, onSettings, refresh }: Pick<TopBarProps, 'sync' | 'onSettings' | 'refresh'>) {
   const attention = !!sync.error && sync.error.reason !== 'offline'
   return (
-    <button className="icon settings" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
-      data-attention={attention || undefined} onClick={onSettings}>
-      <Settings />
-    </button>
+    <>
+      <button className="icon tool refresh" aria-label="Atualizar" data-busy={refresh.busy || undefined}
+        disabled={refresh.busy} onClick={refresh.run}>
+        <Refresh />
+      </button>
+      <button className="icon tool" aria-label={attention ? 'Definições: a sincronização precisa de atenção' : 'Definições'}
+        data-attention={attention || undefined} onClick={onSettings}>
+        <Settings />
+      </button>
+    </>
   )
 }

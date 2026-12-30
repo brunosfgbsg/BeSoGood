@@ -62,7 +62,7 @@ try {
   // Pelo aviso, ao abrir a app
   publish('0.0.5')
   await page.reload()
-  await page.getByRole('button', { name: 'Atualizar' }).click()
+  await page.locator('.toast').getByRole('button', { name: 'Atualizar' }).click()
   await page.waitForEvent('load')
   await settings()
   await page.getByText('Estás a usar a versão v0.0.5.').waitFor()

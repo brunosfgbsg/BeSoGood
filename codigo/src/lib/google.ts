@@ -36,24 +36,25 @@ const home = () => new URL('.', location.href.split(/[?#]/)[0]).href
  * Mostra a escolha de conta, exceto ao renovar com uma conta que já funcionou. Se o último pedido ficou
  * sem resposta (a conta errada dá um erro que não volta à app), mostra-a também.
  */
-export function askGoogle(account?: string) {
+export function askGoogle(account?: string, place?: unknown) {
   const state = crypto.randomUUID()
   const known = account && !localStorage.getItem(ASKED)
-  localStorage.setItem(ASKED, JSON.stringify({ state, at: Date.now() }))
+  localStorage.setItem(ASKED, JSON.stringify({ state, at: Date.now(), place }))
   location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({
     client_id: CLIENT, redirect_uri: home(), response_type: 'token', scope: SCOPES.join(' '), state,
     ...(known ? { login_hint: account } : { prompt: 'select_account' }),
   })}`)
 }
 
-export type Answer = { ok: true } | { ok: false; error: string }
+/** `place` é o sítio da app onde se estava ao sair. */
+export type Answer = { ok: true; place?: unknown } | { ok: false; error: string }
 
 /** Lê a resposta do Google e tira-a logo do endereço, antes de a app se mostrar. */
 export function takeAnswer(): Answer | null {
   const answer = new URLSearchParams(location.hash.slice(1))
   if (!answer.has('state') || !(answer.has('access_token') || answer.has('error'))) return null
   history.replaceState(null, '', home())
-  let asked: { state?: string; at?: number } = {}
+  let asked: { state?: string; at?: number; place?: unknown } = {}
   try {
     asked = JSON.parse(localStorage.getItem(ASKED) ?? '{}')
     localStorage.removeItem(ASKED)
@@ -73,7 +74,7 @@ export function takeAnswer(): Answer | null {
   if (!SCOPES.every((scope) => granted.includes(scope)))
     return { ok: false, error: 'Faltou marcar uma das duas permissões no Google. Tenta outra vez e marca as duas.' }
   access = { token: answer.get('access_token')!, until: Date.now() + (Number(answer.get('expires_in')) - 60) * 1000 }
-  return { ok: true }
+  return { ok: true, place: asked.place }
 }
 
 /** Retira a autorização no Google, se ainda houver uma, e esquece-a. */

@@ -192,7 +192,7 @@ h1 { font-size: 1.5rem; }
 .tabs { justify-content: center; padding: 1.2rem 1.4rem max(.7rem, calc(env(safe-area-inset-bottom) - .6rem)); background: linear-gradient(transparent, var(--paper) 75%); pointer-events: none; }
 .tabs > * { pointer-events: auto; }
 .tab-group { max-width: 23rem; padding: 4px; border-radius: 2.2rem; background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); box-shadow: var(--top), var(--float); }
-.tabs .tab-group button, .tabs .tab-group button:not(.settings) { position: relative; display: grid; justify-items: center; align-content: center; gap: .15rem; flex: 1; height: 3.3rem; border-radius: 2rem; font-size: .6875rem; font-weight: 600; color: var(--ink); }
+.tabs .tab-group button, .tabs .tab-group button:not(.tool) { position: relative; display: grid; justify-items: center; align-content: center; gap: .15rem; flex: 1; height: 3.3rem; border-radius: 2rem; font-size: .6875rem; font-weight: 600; color: var(--ink); }
 .tabs .tab-group svg { width: 1.5rem; height: 1.5rem; stroke-width: 1.9; }
 .tabs .tab-group button[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: none; }
 [data-theme='dark'] .tabs .tab-group button[aria-current] { color: #9dbdff; background: #ffffff1f; box-shadow: inset 0 1px 0 #ffffff1f; }
@@ -261,7 +261,7 @@ dialog.compact { padding: .7rem .9rem .95rem; }
 @media (min-width: 760px) {
   .cover, .cover[data-view] { padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
   .book { gap: 1rem; max-width: 78rem; }
-  .page, .cover[data-view] .page { min-height: calc(100dvh - 2rem); padding: .6rem 1rem 1rem; }
+  .page, .cover[data-view] .page { padding: .6rem 1rem 1rem; }
   .day { box-shadow: none; }
   /* As tarefas são um painel que flutua ao lado do dia, como a barra lateral do macOS. */
   .cover:not([data-view='week']) .list-page { padding: 1rem 1.1rem; border-radius: 1.5rem; background: var(--glass); box-shadow: var(--top), var(--lift); }
@@ -288,13 +288,22 @@ dialog.compact { padding: .7rem .9rem .95rem; }
 /* iPhone Duo */
 [data-side] .tabs { padding-bottom: calc(.3rem + var(--bottom)); }
 [data-side] .tab-group { flex: 0 1 auto; flex-direction: column; margin: 0 3px; border-radius: 2rem; }
-[data-side] .tabs .tab-group button:not(.settings) { flex: none; height: 4.1rem; min-height: 0; padding: 0; border-radius: 1.75rem; }
-[data-side] .tabs .settings, [data-strip] .tabs .settings { width: 3.1rem; height: 3.1rem; color: var(--ink); background: var(--glass); box-shadow: var(--top), var(--float); }
+[data-side] .tabs .tab-group button:not(.tool) { flex: none; height: 4.1rem; min-height: 0; padding: 0; border-radius: 1.75rem; }
+[data-side] .tabs .tool, [data-strip] .tabs .tool { width: 3.1rem; height: 3.1rem; color: var(--ink); background: var(--glass); box-shadow: var(--top), var(--float); }
 [data-side] .tabs::before, [data-strip] .cover::before { background: #1c2436 !important; box-shadow: inset 0 1px 0 #ffffff33, 0 3px 10px #141c3040; }
 [data-strip] .tabs { align-items: center; padding: .8rem 1rem calc(env(safe-area-inset-bottom) - .3rem); background: linear-gradient(transparent, var(--paper) 60%); border: 0; }
 [data-strip] .tab-group { flex: 0 1 23rem; }
-[data-strip] .tabs .settings { margin: 0; }
-[data-strip] .cover { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+[data-strip] .tabs .tool { margin: 0; }
+.tool { flex: none; }
+[data-side] .tabs .refresh + .tool { margin-top: .5rem; }
+.bar .refresh + .tool { margin-left: .5rem; }
+.refresh[data-busy] svg { animation: rodar 1s linear infinite; }
+@keyframes rodar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .refresh[data-busy] svg { animation-duration: 4s; } }
+[data-strip] .cover { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+[data-strip] .number { font-size: 3.6rem; }
+[data-strip] .half { margin-top: .65rem; padding-top: .6rem; }
+[data-strip] .tray { margin-top: .8rem; padding: .6rem; }
 @media (max-width: 759px) {
   [data-side] .hours span { padding-block: .4rem; }
   [data-side] .week-page .block { padding: .2rem .5rem; border-radius: .55rem; }
@@ -318,3 +327,14 @@ dialog.compact { padding: .7rem .9rem .95rem; }
   .compact form { gap: .45rem; }
   .compact .segments span { line-height: calc(2.25rem - 6px); }
 }
+
+/* iPad ao alto: o estado da sincronização e o seletor passam para a linha de baixo, para o cabeçalho caber. */
+@media (min-width: 760px) and (max-width: 1000px) {
+  :root:not([data-side]) :is(.day, .week-page) .bar { flex-wrap: wrap; }
+  :root:not([data-side]) :is(.day, .week-page) .month { margin-right: auto; }
+  :root:not([data-side]) :is(.day, .week-page) .sync-note { order: 1; flex: 1 0 calc(100% - 12rem); margin: 0; }
+  :root:not([data-side]) :is(.day, .week-page) .switch { order: 1; margin: 0; }
+  :root:not([data-side]) .list-page .lists button { padding-inline: 0; font-size: .75rem; }
+}
+/* iPhone Duo aberto ao baixo: a semana e a gaveta das tarefas cabem no ecrã. */
+@media (min-width: 760px) { [data-side] .grid { --half: clamp(7rem, 19dvh, 15rem); } }

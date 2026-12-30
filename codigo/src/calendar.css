@@ -62,3 +62,6 @@
   .cell .event { display: flex; }
 }
 @media (hover: hover) { .event:hover .event-title { text-decoration: underline; } }
+[data-strip] [data-events] .wday { min-height: 3rem; }
+[data-strip] [data-events] .cell:has(.events) .fill { min-height: .9rem; }
+[data-strip] [data-events] .block { padding-block: .25rem; }

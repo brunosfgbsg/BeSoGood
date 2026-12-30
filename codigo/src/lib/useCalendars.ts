@@ -16,6 +16,8 @@ export interface Calendars {
   show: (visible: boolean) => void
   /** Atualiza. Sem autorização válida, passa pelo Google e volta. */
   refresh: () => void
+  /** O mesmo, mas diz o que aconteceu: '' se correu bem, ou o que falhou. null se não havia nada a fazer. */
+  sync: () => Promise<string | null>
   choose: (id: string, shown: boolean) => void
   forget: () => Promise<void>
 }
@@ -33,7 +35,7 @@ function savedVisible() {
   }
 }
 
-export function useCalendars(answer: Answer | null): Calendars {
+export function useCalendars(answer: Answer | null, place: unknown): Calendars {
   const [data, setData] = useState<CalendarData | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(answer && !answer.ok ? answer.error : '')
@@ -48,8 +50,9 @@ export function useCalendars(answer: Answer | null): Calendars {
     await saveCalendars(next).catch(() => {})
   }, [])
 
-  const update = useCallback(async () => {
+  const update = useCallback(async (): Promise<string> => {
     const mine = ++turn.current
+    let problem = ''
     setBusy(true)
     setError('')
     try {
@@ -66,18 +69,21 @@ export function useCalendars(answer: Answer | null): Calendars {
           return latest.current?.events.filter((event) => event.calendar === c.id) ?? []
         }
       }))
-      if (mine !== turn.current) return
+      if (mine !== turn.current) return ''
       // Escolhas feitas enquanto o Google respondia.
       const chosen = new Map(latest.current?.calendars.map((c) => [c.id, c.shown]))
       const final = calendars.map((c) => ({ ...c, shown: chosen.get(c.id) ?? c.shown }))
       const hidden = new Set(final.filter((c) => !c.shown).map((c) => c.id))
       await keep({ calendars: final, events: lists.flat().filter((e) => !hidden.has(e.calendar)), updatedAt: Date.now(), ...range })
-      if (failed.length) setError(`Não foi possível ler: ${failed.join(', ')}.`)
+      if (failed.length) problem = `Não foi possível ler: ${failed.join(', ')}.`
     } catch (e) {
-      if (mine === turn.current) setError(e instanceof CalendarError ? e.message : 'Não foi possível atualizar os calendários.')
-    } finally {
-      if (mine === turn.current) setBusy(false)
+      problem = e instanceof CalendarError ? e.message : 'Não foi possível atualizar os calendários.'
     }
+    if (mine === turn.current) {
+      setError(problem)
+      setBusy(false)
+    }
+    return problem
   }, [keep])
 
   useEffect(() => {
@@ -112,20 +118,26 @@ export function useCalendars(answer: Answer | null): Calendars {
     }
   }
 
-  const refresh = async () => {
+  const refresh = async (): Promise<string> => {
     if (hasAccess()) return update()
     setBusy(true)
     try {
       // Sem internet, sair para o Google deixava a pessoa numa página de erro. Pergunta primeiro.
       await fetch(`${import.meta.env.BASE_URL}version.json`, { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     } catch {
-      setError('Sem internet. Ficam os compromissos da última vez.')
-      return
-    } finally {
+      const problem = 'Sem internet. Ficam os compromissos da última vez.'
+      setError(problem)
       setBusy(false)
+      return problem
     }
-    askGoogle(latest.current?.calendars.find((c) => c.primary)?.id)
+    // Fica «a atualizar» até a página sair para o Google.
+    setTimeout(() => setBusy(false), 4000)
+    askGoogle(latest.current?.calendars.find((c) => c.primary)?.id, place)
+    return new Promise(() => {})
   }
+
+  // Com os compromissos escondidos, não vale a pena passar pelo Google por causa deles.
+  const sync = async () => (calendarsAvailable && latest.current && (visible || hasAccess()) ? refresh() : null)
 
   const choose = (id: string, shown: boolean) => {
     const current = latest.current
@@ -152,5 +164,5 @@ export function useCalendars(answer: Answer | null): Calendars {
     await dropAccess()
   }
 
-  return { available: calendarsAvailable, data, busy, error, visible, show, refresh: () => void refresh(), choose, forget }
+  return { available: calendarsAvailable, data, busy, error, visible, show, refresh: () => void refresh(), sync, choose, forget }
 }

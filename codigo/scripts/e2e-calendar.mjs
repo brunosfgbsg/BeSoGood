@@ -169,6 +169,7 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}: sai do ecrã`)
       // As metades e os nomes ao lado continuam alinhados
       const tops = await page.evaluate(() => [...document.querySelectorAll('.cell[data-half="1"]')].map((e) => Math.round(e.getBoundingClientRect().top)))
+      if (size === 'alto') assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, 'ao alto: scroll sem necessidade')
       // Cada bloco enche a linha do seu dia
       assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wday')].every((d) => d.getBoundingClientRect().bottom - d.querySelector('.cell[data-half="1"]').getBoundingClientRect().bottom < 3)), `${size}: sobra espaço por baixo dos blocos`)
       if (size === 'aberto') assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `tardes desalinhadas: ${tops}`)
@@ -204,7 +205,7 @@ try {
     await shot('definicoes')
     // Renovar vai direto à conta certa. Um calendário com erro não estraga os outros.
     google.broken = 'casa'
-    await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+    await page.locator('dialog').getByRole('button', { name: 'Atualizar', exact: true }).click()
     await page.locator('.cal-note', { hasText: 'Não foi possível ler: Casa.' }).waitFor()
     assert.equal(google.asked.at(-1).get('login_hint'), 'eu@exemplo.pt')
     assert.equal(google.asked.at(-1).get('prompt'), null)
@@ -226,13 +227,39 @@ try {
     await page.goto(APP)
     google.answer = 'ok'
     await tab('Definições').click()
-    await Promise.all([page.waitForRequest(/accounts\.google\.com/), page.getByRole('button', { name: 'Atualizar', exact: true }).click()])
+    await Promise.all([page.waitForRequest(/accounts\.google\.com/), page.locator('dialog').getByRole('button', { name: 'Atualizar', exact: true }).click()])
     await page.locator('dialog').waitFor({ state: 'detached' })
     await page.locator('.event', { hasText: 'Cinema' }).waitFor()
     assert.equal(google.asked.at(-1).get('prompt'), 'select_account')
     await tab('Definições').click()
     await page.locator('dialog').getByText('Atualizado hoje às 10:00').waitFor()
     await page.getByRole('button', { name: 'Fechar' }).click()
+
+    // O botão «Atualizar» está nas três vistas. Sem autorização passa pelo Google e volta ao mesmo sítio.
+    const refresh = page.locator('.refresh').filter({ visible: true })
+    await page.reload()
+    await tab('Semana').click()
+    await page.getByRole('button', { name: 'Semana seguinte' }).click()
+    await Promise.all([page.waitForRequest(/accounts\.google\.com/), refresh.click()])
+    await page.getByText('4 jan a 10 jan 2027').waitFor()
+    for (const name of ['Dia', 'Tarefas', 'Semana']) {
+      await tab(name).click()
+      const calls = google.calls
+      await refresh.click()
+      await page.getByText('Compromissos atualizados').waitFor()
+      assert.ok(google.calls > calls, `${name}: não atualizou`)
+    }
+    await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
+    // Com os compromissos escondidos e sem autorização, não sai para o Google
+    await toggle.click()
+    await page.reload()
+    await tab('Tarefas').click()
+    const asks = google.asked.length
+    await refresh.click()
+    await page.getByText('não há nada para ir buscar').waitFor()
+    assert.equal(google.asked.length, asks)
+    await tab('Semana').click()
+    await toggle.click()
 
     // Sem internet, e no dia seguinte
     await page.evaluate(() => navigator.serviceWorker.ready)
@@ -261,7 +288,7 @@ try {
       button.click()
     })])
     assert.equal(readFileSync(await download.path(), 'utf8').includes('Dentista'), false)
-    await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+    await page.locator('dialog').getByRole('button', { name: 'Atualizar', exact: true }).click()
     await page.locator('.event', { hasText: 'Dentista' }).waitFor()
     await tab('Definições').click()
     await page.getByRole('button', { name: 'Desligar e apagar os compromissos' }).click()

@@ -19,7 +19,8 @@ export interface Sync extends SyncStatus {
   /** Volta a abrir o repositório já ligado, só com a password. */
   unlock: (password: string) => Promise<void>
   disconnect: () => Promise<void>
-  now: () => Promise<void>
+  /** Sincroniza já, e diz se falhou. */
+  now: () => Promise<SyncError | null>
 }
 
 const EVERY = 30_000
@@ -134,6 +135,9 @@ export function useSync(
       last.current = { at: 0, error: null }
       setStatus({ repo: null, busy: false, error: null, syncedAt: null, pending: false })
     },
-    now: run,
+    now: async () => {
+      await run()
+      return last.current.error
+    },
   }
 }

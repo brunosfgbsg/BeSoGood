@@ -5,11 +5,11 @@ import type { ListChoice, ListName } from './components/ListTabs'
 import { EventDialog, type OpenEvent } from './components/Events'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
-import { SettingsButton, type View } from './components/TopBar'
+import { Tools, type View } from './components/TopBar'
 import { TasksPage } from './components/TasksPage'
 import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
-import { addDays, startOfWeek, today, type Day } from './lib/days'
+import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
 import { changeFollowing, expand, storedTask } from './lib/repeat'
 import {
   accumulates, changeTask, completion, completed, createTask, missed, place, planned, statusOf,
@@ -45,6 +45,13 @@ function useClock(): { now: Day; hour: number } {
 
 const VIEW = 'besogood-vista'
 
+/** Ao voltar do Google, a app abre onde estava. */
+function placeOf(answer: Answer | null): { view?: View; day?: Day } {
+  const place = answer?.ok ? answer.place as { view?: unknown; day?: unknown } | undefined : undefined
+  const view = (['day', 'week', 'tasks'] as const).find((v) => v === place?.view)
+  return { view, day: isDay(place?.day) ? place.day : undefined }
+}
+
 /** A app reabre na semana se foi assim que ficou; de resto, abre no dia. */
 function savedView(): View {
   try {
@@ -56,8 +63,8 @@ function savedView(): View {
 
 export function App({ answer }: { answer: Answer | null }) {
   const { now, hour } = useClock()
-  const [day, setDay] = useState(now)
-  const [chosenView, setView] = useState<View>(savedView)
+  const [day, setDay] = useState(() => placeOf(answer).day ?? now)
+  const [chosenView, setView] = useState<View>(() => placeOf(answer).view ?? savedView())
   /** A levar uma tarefa da lista, no telemóvel: mostra-se a semana até ela ser largada. */
   const [lifting, setLifting] = useState(false)
   const view = lifting ? 'week' : chosenView
@@ -74,7 +81,7 @@ export function App({ answer }: { answer: Answer | null }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   // Se o Google não deu a autorização, volta às definições, onde está a explicação.
   const [settingsOpen, setSettingsOpen] = useState(answer?.ok === false)
-  const calendars = useCalendars(answer)
+  const calendars = useCalendars(answer, { view, day })
   const [event, setEvent] = useState<OpenEvent | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const notify = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
@@ -84,6 +91,19 @@ export function App({ answer }: { answer: Answer | null }) {
     const saved = await store(changed)
     if (saved) sync.changed()
     return saved
+  }
+  const [refreshing, setRefreshing] = useState(false)
+  const refresh = async () => {
+    setRefreshing(true)
+    // Primeiro as tarefas: para renovar a autorização dos calendários, a app pode ter de sair para o Google.
+    const failed = sync.repo ? await sync.now() : null
+    const problem = await calendars.sync()
+    setRefreshing(false)
+    const done = [sync.repo && !failed && 'Tarefas', problem === '' && 'Compromissos'].filter(Boolean)
+    if (failed) notify(failed.message)
+    else if (problem) notify(problem)
+    else if (done.length === 0) notify('Só neste dispositivo: não há nada para ir buscar')
+    else notify(done.length === 2 ? 'Tarefas e compromissos atualizados' : `${done[0]} ${done[0] === 'Tarefas' ? 'atualizadas' : 'atualizados'}`)
   }
   const [updateReady, setUpdateReady] = useState(false)
   useEffect(() => watchForUpdates(() => setUpdateReady(true)), [])
@@ -222,6 +242,7 @@ export function App({ answer }: { answer: Answer | null }) {
     onView: show,
     sync,
     onSettings: () => setSettingsOpen(true),
+    refresh: { run: () => void refresh(), busy: refreshing || calendars.busy },
   }
 
   return (
@@ -237,7 +258,7 @@ export function App({ answer }: { answer: Answer | null }) {
           dragging={dragging}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
@@ -270,7 +291,7 @@ export function App({ answer }: { answer: Answer | null }) {
         </button>
         </div>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
-        <SettingsButton sync={sync} onSettings={bar.onSettings} />
+        <Tools sync={sync} onSettings={bar.onSettings} refresh={bar.refresh} />
       </nav>
 
       <div className="notices" role="status">

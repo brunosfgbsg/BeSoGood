@@ -108,6 +108,7 @@ try {
   // No dia seguinte ao fim do trabalho, o que falta aparece em «Atrasadas»
   await page.clock.setFixedTime(new Date('2027-01-04T10:00:00Z'))
   await page.reload()
+  await page.locator('.day .late-list .task').nth(1).waitFor()
   assert.equal(await page.locator('.day .late-list .task').count(), 2)
   await shot('6-atrasadas')
   await page.getByRole('button', { name: 'Para hoje' }).first().tap()

@@ -4,9 +4,9 @@ import { Plus } from './icons'
 import { EMPTY, ListTabs, type ListChoice } from './ListTabs'
 import { SyncNote } from './SyncNote'
 import { TaskRow, type TaskActions } from './TaskRow'
-import { SettingsButton, type TopBarProps } from './TopBar'
+import { Tools, type TopBarProps } from './TopBar'
 
-interface Props extends TaskActions, Pick<TopBarProps, 'sync' | 'onSettings'> {
+interface Props extends TaskActions, Pick<TopBarProps, 'sync' | 'onSettings' | 'refresh'> {
   choice: ListChoice
   now: Day
   onAdd: () => void
@@ -14,14 +14,14 @@ interface Props extends TaskActions, Pick<TopBarProps, 'sync' | 'onSettings'> {
 }
 
 /** Todas as tarefas, com ou sem bloco. */
-export function TasksPage({ choice, now, onAdd, dragging: { drag, handle }, sync, onSettings, ...actions }: Props) {
+export function TasksPage({ choice, now, onAdd, dragging: { drag, handle }, sync, onSettings, refresh, ...actions }: Props) {
   const { list, lists } = choice
   return (
     <section className="page list-page" aria-label="Tarefas">
       <div className="bar">
         <h1>Tarefas</h1>
         <SyncNote sync={sync} onSettings={onSettings} />
-        <SettingsButton sync={sync} onSettings={onSettings} />
+        <Tools sync={sync} onSettings={onSettings} refresh={refresh} />
       </div>
       <ListTabs {...choice} names={['missed', 'planned', 'done']} />
       {list !== 'done' && <button className="add" onClick={onAdd}><Plus /> Nova tarefa sem bloco</button>}
