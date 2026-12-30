@@ -21,7 +21,7 @@ const CLOSED = { width: 466, height: 678 }
 const OPEN = { width: 951, height: 669 }
 const TALL = { width: 669, height: 951 }
 const COLUMN = { top: 0, right: 84, bottom: 34, left: 0 }
-const STATUS = 174 // altura ocupada pela câmara, hora e bateria
+const STATUS = 200 // altura ocupada pela câmara, hora e bateria, com a partilha de internet ligada (fechado)
 
 try {
   for (const colorScheme of ['light', 'dark']) {
@@ -56,7 +56,7 @@ try {
           const column = side === 'right' ? r.right > width - 84 : r.left < 84
           return r.right > width + 1 || r.left < -1 || (column && r.top < status)
         }).map((e) => e.textContent || e.ariaLabel)
-      }, { status: STATUS, side, width, height })
+      }, { status: width < 760 ? STATUS : 174, side, width, height })
       assert.deepEqual(bad, [], `${name}: por baixo dos indicadores ou fora do ecrã`)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: sai do ecrã`)
     }
@@ -77,6 +77,32 @@ try {
     await page.locator('.grid .block', { hasText: 'Ligar' }).click()
     await check('tarefa')
     await page.getByRole('button', { name: 'Fechar' }).click()
+
+    // Ao voltar do Google, o iOS mede o ecrã sem a coluna da hora: duas tentativas no máximo, e a etiqueta fica como era
+    const tries = async (stuck) => page.evaluate(async (stuck) => {
+      const meta = document.querySelector('meta[name=viewport]')
+      const original = meta.content
+      const seen = []
+      const real = Object.getOwnPropertyDescriptor(window, 'innerWidth')
+      const observer = new MutationObserver(() => {
+        seen.push(meta.content)
+        if (!stuck) Object.defineProperty(window, 'innerWidth', real)
+      })
+      observer.observe(meta, { attributes: true })
+      Object.defineProperty(screen, 'width', { value: 466, configurable: true })
+      Object.defineProperty(window, 'innerWidth', { value: 382, configurable: true })
+      dispatchEvent(new Event('pageshow'))
+      await new Promise((done) => setTimeout(done, 3400))
+      observer.disconnect()
+      Object.defineProperty(window, 'innerWidth', real)
+      delete screen.width
+      return { seen: seen.filter((c) => c !== original), end: meta.content === original }
+    }, stuck)
+    const healed = await tries(false)
+    assert.deepEqual(healed, { seen: ['width=466, height=678, initial-scale=1, viewport-fit=cover'], end: true })
+    const stuck = await tries(true)
+    assert.equal(stuck.seen.length, 2)
+    assert.ok(stuck.end && !stuck.seen[1].includes('viewport-fit'))
 
     // Desdobrar com a app aberta
     await fold(OPEN, COLUMN)

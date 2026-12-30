@@ -344,6 +344,11 @@ textarea { resize: vertical; display: block; }
   [data-side] .week-page .block { padding: .2rem .45rem; }
   [data-side] .week-page .block .title { -webkit-line-clamp: 2; }
 }
+/* Fechado: com a partilha de internet ou outra atividade, o iOS estica a cápsula da câmara e a bateria desce até perto dos 200. */
+@media (max-width: 759px) and (min-height: 600px) {
+  :root[data-side] { --status-end: 198px; }
+  [data-side] .tabs { padding-top: 208px; }
+}
 @media (min-width: 760px) {
   :root[data-side] { --status-end: 112px; } /* aberto, a câmara não está nesta coluna */
   /* Aberto, «Por planear» já está à vista ao lado do dia. */
