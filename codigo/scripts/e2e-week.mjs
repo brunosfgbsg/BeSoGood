@@ -47,7 +47,7 @@ const center = async (locator) => {
 try {
   // Mac, com o rato
   const { page } = await open({ viewport: { width: 1440, height: 900 } }, 'mac')
-  await cell(page, '29', 0).getByText('2 tarefas').waitFor()
+  assert.equal(await cell(page, '29', 0).locator('.block').count(), 2)
   // «Tarde» está mesmo ao lado das tardes
   const [, label] = await center(page.locator('.hours span').last())
   const box = await cell(page, '30', 1).boundingBox()

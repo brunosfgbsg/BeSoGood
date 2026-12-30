@@ -101,7 +101,6 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .half { margin-top: 1.1rem; }
 .half h2, .late-list h2 { display: flex; align-items: baseline; gap: .5rem; font-size: 1.3rem; padding-bottom: .3rem; border-bottom: 1px solid var(--rule); }
 .half h2 span { font: 400 .95rem Barlow, sans-serif; color: var(--soft); }
-.half h2 em { margin-left: auto; font: 500 .9rem Barlow, sans-serif; color: var(--red); }
 .task { display: flex; align-items: center; min-height: var(--row); border-bottom: 1px solid var(--rule); }
 .tick { flex: none; width: 2.75rem; height: 2.75rem; margin-left: -.6rem; display: grid; place-items: center; }
 .tick span { width: 1.5rem; height: 1.5rem; border: 2px solid var(--ink); border-radius: .35rem; display: grid; place-items: center; }
@@ -148,8 +147,6 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .wday[data-today] .wday-name { background: var(--fill); color: var(--on-fill); font-weight: 600; }
 .wday[data-weekend] .cell { background: color-mix(in srgb, var(--tint) 55%, transparent); }
 .cell { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 3px; border-left: 1px solid var(--rule); }
-.cell[data-overload]::after { content: ''; position: absolute; z-index: 2; inset: 0; box-shadow: inset 0 0 0 2px var(--red); pointer-events: none; }
-.cell em { font: 500 .8rem Barlow, sans-serif; color: var(--red); padding: 0 .2rem; }
 .cell[data-over], .tray[data-over] { background: var(--tint) !important; box-shadow: inset 0 0 0 2px var(--focus); }
 .fill { position: absolute; inset: 0; display: grid; place-items: center; color: var(--soft); }
 .fill svg { width: 1.1rem; opacity: .45; }

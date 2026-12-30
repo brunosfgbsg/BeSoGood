@@ -47,7 +47,8 @@ try {
     await shot('2-janela')
   })
   await add(1, 'Ligar ao contabilista')
-  await page.getByText('Sobrecarregada: 2 tarefas').waitFor()
+  assert.equal(await page.locator('.half').nth(1).locator('.task').count(), 2)
+  assert.equal(await page.getByText('Sobrecarregada').count(), 0)
 
   await page.goto('about:blank')
   await page.goto(url)

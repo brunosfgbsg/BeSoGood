@@ -94,15 +94,13 @@ export function WeekPage({ tasks, waiting, now, onOpen, status, onAdd, dragging,
                 {[morning, afternoon].map((entries, i) => {
                   const half = HALVES[i]
                   const zone = zoneOf({ day: d, half })
-                  const pending = entries.filter((e) => !e.task.done).length
                   return (
                     <div key={half} className="cell" data-half={half} data-drop={zone}
-                      data-over={drag?.over === zone || undefined} data-overload={pending > 1 || undefined}>
+                      data-over={drag?.over === zone || undefined}>
                       {entries.length === 0 && (
                         <button className="fill" aria-label={`Escrever tarefa, ${longDate(d)}, ${HALF_NAMES[half].toLowerCase()}`}
                           onClick={() => onAdd({ day: d, half })}><Plus /></button>
                       )}
-                      {pending > 1 && <em>{pending} tarefas</em>}
                       {whole ? half === 0 && block(entries[0], 'whole', afternoon[0].part) : entries.map((e) => block(e, 'half'))}
                     </div>
                   )

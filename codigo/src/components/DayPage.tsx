@@ -93,12 +93,10 @@ export function DayPage({
       {([0, 1] as Half[]).map((half) => {
         const entries = entriesAt(tasks, { day, half })
         const zone = zoneOf({ day, half })
-        const pending = entries.filter((e) => !e.task.done).length
         return (
           <section className="half" key={half} data-drop={zone} data-over={drag?.over === zone || undefined}>
             <h2>
               {HALF_NAMES[half]} <span>{HALF_HOURS[half]}</span>
-              {pending > 1 && <em>Sobrecarregada: {pending} tarefas</em>}
             </h2>
             <ul>
               {entries.map(({ task, part }) => (
