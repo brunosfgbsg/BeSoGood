@@ -1,5 +1,5 @@
 import { shortDate, type Day } from '../lib/days'
-import { durationLabel, endsAfterDeadline, isDoneBlock, isOverdue, type PlacedTask, type Status, type Task } from '../lib/tasks'
+import { durationLabel, endsAfterDeadline, isDoneBlock, isOverdue, tellingDeadline, type PlacedTask, type Status, type Task } from '../lib/tasks'
 import type { Handle } from '../lib/useDrag'
 import { Check } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
@@ -49,11 +49,11 @@ export function TaskRow({ task, now, part, showStart, note, onOpen, onToggle, st
           </span>
           <RepeatMark task={task} />
           {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
-          {task.deadline && (
+          {tellingDeadline(task) && (
             <span className={late ? 'late' : undefined}>
               {!task.done && !isOverdue(task, now) && endsAfterDeadline(task)
-                ? `Acaba depois do limite, ${shortDate(task.deadline, now)}`
-                : `Limite ${shortDate(task.deadline, now)}`}
+                ? `Acaba depois do limite, ${shortDate(task.deadline!, now)}`
+                : `Limite ${shortDate(task.deadline!, now)}`}
             </span>
           )}
         </span>

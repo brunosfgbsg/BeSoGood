@@ -46,7 +46,8 @@ export function tasksByDay(tasks: PlacedTask[], { from, to }: { from: Day; to: D
   for (const task of tasks) {
     if (task.deleted) continue
     const seen = new Set<Day>()
-    const limit = task.done ? null : task.deadline
+    // A que veio do bloco não acrescenta nada: a tarefa já lá está.
+    const limit = task.done || task.deadlineAuto ? null : task.deadline
     const slots = isDoneBlock(task) ? [task.start!] : slotsOf(task)
     slots.forEach(({ day, half }, i) => {
       if (seen.has(day)) return

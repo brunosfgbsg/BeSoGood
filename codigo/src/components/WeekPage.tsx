@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { eventsBetween, inHalf, piecesOn } from '../lib/calendar'
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
-  durationLabel, isDoneBlock, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES,
+  durationLabel, isDoneBlock, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES, tellingDeadline,
   type Entry, type Half, type PlacedTask, type Slot, type Status, type Task,
 } from '../lib/tasks'
 import type { Dragging } from '../lib/useDrag'
@@ -89,7 +89,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
           {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
           <RepeatMark task={task} />
           {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
-          {task.deadline && <span className={late ? 'late' : undefined}>Limite {shortDate(task.deadline, now)}</span>}
+          {tellingDeadline(task) && <span className={late ? 'late' : undefined}>Limite {shortDate(task.deadline!, now)}</span>}
         </span>
       </button>
     )

@@ -3,7 +3,7 @@ import { nextVersion } from '../scripts/bump.mjs'
 import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
 import {
-  accumulates, changeTask, completion, currentSlot, isTask, missed, place, planned, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
+  accumulates, changeTask, deadlineFor, tellingDeadline, completion, currentSlot, isTask, missed, place, planned, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
   slotsOf, startFor, statusOf, workedSlot, type Draft, type Half,
 } from '../src/lib/tasks'
 
@@ -38,6 +38,29 @@ test('marcada no fim de semana, usa esse mas salta o seguinte', () => {
   expect(text(5, '2027-01-09', 0)).toBe('09m 09t 10m 10t 11m')
   expect(text(2, '2027-01-10', 1)).toBe('10t 11m')
   expect(endOf({ start: at('2027-01-10', 0), halves: 13 })).toEqual(at('2027-01-18', 0))
+})
+
+test('ao pôr num bloco, a data limite é por defeito o dia em que ele acaba', () => {
+  const free = createTask(draft())
+  const put = (task: typeof free, start: Draft['start']) => ({ ...task, start, ...deadlineFor(task, start) })
+  const placed = put(free, at('2026-12-30', 0))
+  expect([placed.deadline, placed.deadlineAuto]).toEqual(['2026-12-30', true])
+  expect(tellingDeadline(placed)).toBe(null)
+  expect(isTask(placed)).toBe(true)
+  // Com vários blocos, o dia do último, sem contar o fim de semana
+  expect(put({ ...free, halves: 2 }, at('2027-01-01', 1)).deadline).toBe('2027-01-04')
+  // Muda com o bloco e sai com ele
+  expect(put(placed, at('2027-01-05', 1)).deadline).toBe('2027-01-05')
+  const out = put(placed, null)
+  expect([out.deadline, out.deadlineAuto]).toEqual([null, undefined])
+  // Escolhida ou apagada à mão, não muda
+  expect(put({ ...placed, deadline: '2027-01-15', deadlineAuto: false }, at('2027-01-05', 1)).deadline).toBe('2027-01-15')
+  expect(put({ ...placed, deadline: null, deadlineAuto: false }, at('2027-01-05', 1)).deadline).toBe(null)
+  // As antigas com data limite foram escolhidas à mão
+  expect(put({ ...free, deadline: '2027-01-15' }, at('2027-01-05', 1)).deadline).toBe('2027-01-15')
+  // O avanço do modo acumular não lhe mexe
+  const carried = place(placed, '2026-12-31', 10, true)
+  expect([carried.deadline, tellingDeadline(carried), statusOf(carried, '2026-12-31', 10)]).toEqual(['2026-12-30', '2026-12-30', 'late'])
 })
 
 test('avisa quando acaba depois da data limite', () => {

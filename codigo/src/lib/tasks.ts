@@ -19,6 +19,8 @@ export interface Task {
   notes: string
   /** Até quando tem de estar feita. */
   deadline: Day | null
+  /** true: a data limite é a do bloco e muda com ele. false: foi escolhida, ou apagada, à mão. Nada: ainda não teve bloco. */
+  deadlineAuto?: boolean
   /** Quando começa; null enquanto está por planear. */
   start: Slot | null
   /** Duração em meios dias. */
@@ -41,7 +43,7 @@ export interface Task {
   updatedAt: number
 }
 
-export type Draft = Pick<Task, 'title' | 'notes' | 'deadline' | 'start' | 'halves' | 'priority' | 'repeat'>
+export type Draft = Pick<Task, 'title' | 'notes' | 'deadline' | 'deadlineAuto' | 'start' | 'halves' | 'priority' | 'repeat'>
 
 export const HALF_NAMES = ['Manhã', 'Tarde'] as const
 export const HALF_HOURS = ['09-13', '14-18'] as const
@@ -77,6 +79,22 @@ export function slotsOf(task: Pick<Task, 'start' | 'halves'>): Slot[] {
 
 export const endOf = (task: Pick<Task, 'start' | 'halves'>): Slot | null =>
   slotsOf(task).at(-1) ?? null
+
+/**
+ * A data limite ao pôr a tarefa num bloco: por defeito, o dia em que o último bloco acaba. A que foi
+ * escolhida à mão não muda. Os avanços do modo acumular não passam por aqui.
+ */
+export function deadlineFor(
+  { deadline, deadlineAuto, halves }: Pick<Task, 'deadline' | 'deadlineAuto' | 'halves'>, start: Slot | null,
+): Pick<Task, 'deadline' | 'deadlineAuto'> {
+  if (!(deadlineAuto ?? !deadline)) return { deadline, deadlineAuto }
+  const end = endOf({ start, halves })
+  return end ? { deadline: end.day, deadlineAuto: true } : { deadline: null, deadlineAuto: undefined }
+}
+
+/** A data limite, se disser alguma coisa que o bloco ainda não diga. */
+export const tellingDeadline = (task: Task): Day | null =>
+  task.deadlineAuto && endOf(task)?.day === task.deadline ? null : task.deadline
 
 /** Onde a tarefa tem de começar para a parte `part` ficar em `target`. */
 export function startFor(halves: number, part: number, target: Slot): Slot {
@@ -324,6 +342,7 @@ export function isTask(value: unknown): value is Task {
     typeof t.id === 'string' && t.id !== '' &&
     typeof t.title === 'string' && typeof t.notes === 'string' &&
     (t.deadline === null || isDay(t.deadline)) &&
+    (t.deadlineAuto === undefined || typeof t.deadlineAuto === 'boolean') &&
     (t.start === null || isSlot(t.start)) &&
     (t.doneIn === undefined || isSlot(t.doneIn)) &&
     (t.priority === undefined || [0, 1, 2, 3].includes(t.priority as number)) &&

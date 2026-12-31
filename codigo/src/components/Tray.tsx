@@ -1,4 +1,4 @@
-import { durationLabel, HALF_NAMES, startFor, type PlacedTask, type Slot, type Status, type Task } from '../lib/tasks'
+import { durationLabel, HALF_NAMES, startFor, tellingDeadline, type PlacedTask, type Slot, type Status, type Task } from '../lib/tasks'
 import { longDate, shortDate, type Day } from '../lib/days'
 import type { Drag, Handle } from '../lib/useDrag'
 import { Plus } from './icons'
@@ -62,7 +62,7 @@ export function Tray({ choice, now, drag, handle, status, onOpen, onAdd }: Props
               {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
               <RepeatMark task={task} />
               {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
-              {task.deadline && <span>Limite {shortDate(task.deadline, now)}</span>}
+              {tellingDeadline(task) && <span>Limite {shortDate(task.deadline!, now)}</span>}
             </span>
           </button>
         ))}

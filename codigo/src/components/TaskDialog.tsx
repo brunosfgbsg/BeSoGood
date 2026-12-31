@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { addDays, shortDate, today, weekdayShort, type Day } from '../lib/days'
 import { REPEAT_NAMES } from '../lib/repeat'
 import {
-  durationLabel, endOf, endsAfterDeadline, HALF_NAMES, MAX_HALVES, PRIORITY_NAMES,
+  deadlineFor, durationLabel, endOf, endsAfterDeadline, HALF_NAMES, MAX_HALVES, PRIORITY_NAMES,
   type Draft, type Half, type PlacedTask, type Priority, type Repeat, type Slot, type Task,
 } from '../lib/tasks'
 import { Dialog } from './Dialog'
@@ -26,8 +26,8 @@ interface Props {
   onDuplicate: (draft: Draft) => void
 }
 
-const fields = ({ title, notes, deadline, start, halves, priority, repeat }: Draft): Draft => ({
-  title, notes, deadline, start: start && { day: start.day, half: start.half }, halves, priority: priority ?? 0,
+const fields = ({ title, notes, deadline, deadlineAuto, start, halves, priority, repeat }: Draft): Draft => ({
+  title, notes, deadline, deadlineAuto, start: start && { day: start.day, half: start.half }, halves, priority: priority ?? 0,
   // Uma série não pode acabar antes de começar.
   repeat: (start && repeat && {
     every: repeat.every, until: repeat.until && (repeat.until < start.day ? start.day : repeat.until),
@@ -70,9 +70,22 @@ export function TaskDialog({
   const from = task ?? copy
   const [title, setTitle] = useState(from?.title ?? '')
   const [notes, setNotes] = useState(from?.notes ?? '')
-  const [deadline, setDeadline] = useState<Day | null>(from?.deadline ?? null)
   const [start, setStart] = useState<Slot | null>(initial)
   const [halves, setHalves] = useState(from?.halves ?? 1)
+  const [limit, setLimit] = useState(() => (task
+    ? { deadline: task.deadline, deadlineAuto: task.deadlineAuto } : deadlineFor({ deadline: null, halves: 1, ...copy }, initial)))
+  const { deadline } = limit
+  const setDeadline = (deadline: Day | null) => setLimit({ deadline, deadlineAuto: false })
+  const chooseStart = (start: Slot | null) => {
+    setStart(start)
+    // Numa concluída, o que muda é onde ficou feita.
+    if (!task?.done) setLimit(deadlineFor({ ...limit, halves }, start))
+  }
+  const chooseHalves = (halves: number) => {
+    setHalves(halves)
+    // Se avançou sozinha, o bloco gravado continua a ser o de onde veio.
+    if (limit.deadlineAuto && !task?.done) setLimit(deadlineFor({ ...limit, halves }, (start === initial && task?.carriedFrom) || start))
+  }
   const [priority, setPriority] = useState<Priority>(from?.priority ?? 0)
   const [repeat, setRepeat] = useState<Repeat | null>(task?.rule ?? null)
   /** À espera de saber se é só desta vez ou também das seguintes. */
@@ -81,7 +94,7 @@ export function TaskDialog({
   const end = endOf({ start, halves })
   const late = endsAfterDeadline({ start, halves, deadline })
 
-  const draft = fields({ title: title.trim(), notes: notes.trim(), deadline, start, halves, priority, repeat })
+  const draft = fields({ title: title.trim(), notes: notes.trim(), ...limit, start, halves, priority, repeat })
   const before = task && fields({ ...task, repeat: task.rule })
   const repeats = !!task?.rule
   // Mudar a própria repetição só faz sentido daqui para a frente.
@@ -137,19 +150,19 @@ export function TaskDialog({
         <div className="line">
           <DateChip label="Dia em que a faço" value={start?.day ?? null}
             text={start ? `${weekdayShort(start.day)}, ${chipDate(start.day)}` : 'Sem bloco'}
-            onChange={(day) => setStart({ day, half: start?.half ?? initial?.half ?? 0 })}
-            clearLabel="Deixar sem bloco" onClear={() => setStart(null)} />
+            onChange={(day) => chooseStart({ day, half: start?.half ?? initial?.half ?? 0 })}
+            clearLabel="Deixar sem bloco" onClear={() => chooseStart(null)} />
           {start ? (
             <div className="segments">
               {([0, 1] as Half[]).map((half) => (
                 <label key={half}>
-                  <input type="radio" name="half" checked={start.half === half} onChange={() => setStart({ ...start, half })} />
+                  <input type="radio" name="half" checked={start.half === half} onChange={() => chooseStart({ ...start, half })} />
                   <span>{HALF_NAMES[half]}</span>
                 </label>
               ))}
             </div>
           ) : (
-            <button type="button" className="chip" onClick={() => setStart(initial ?? { day: suggestedDay, half: 0 })}>
+            <button type="button" className="chip" onClick={() => chooseStart(initial ?? { day: suggestedDay, half: 0 })}>
               {weekdayShort(suggestedDay)}, {chipDate(suggestedDay)}
             </button>
           )}
@@ -158,10 +171,10 @@ export function TaskDialog({
         <div className="line">
           <div className="chip stepper" role="group" aria-label="Duração">
             <button type="button" aria-label="Menos meio dia" disabled={halves === 1}
-              onClick={() => setHalves(halves - 1)}><Minus /></button>
+              onClick={() => chooseHalves(halves - 1)}><Minus /></button>
             <output>{durationLabel(halves)}</output>
             <button type="button" aria-label="Mais meio dia" disabled={halves === MAX_HALVES}
-              onClick={() => setHalves(halves + 1)}><Plus /></button>
+              onClick={() => chooseHalves(halves + 1)}><Plus /></button>
           </div>
           <DateChip label="Data limite" value={deadline} text={deadline ? `Até ${chipDate(deadline)}` : 'Sem limite'}
             onChange={setDeadline} clearLabel="Tirar a data limite" onClear={() => setDeadline(null)} />

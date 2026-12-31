@@ -84,6 +84,12 @@ test('alterar ou apagar esta e as seguintes', () => {
   expect(changeFollowing([master], storedTask([master], 's@2026-12-01')!, null)[0].deleted).toBe(true)
 })
 
+test('numa série, cada vez tem por defeito a data limite do seu bloco', () => {
+  const master = series('day', '2027-01-04', null, { halves: 3, deadline: '2027-01-05', deadlineAuto: true })
+  // Sexta e segunda, porque salta o fim de semana
+  expect(storedTask([master], 's@2027-01-08')!.deadline).toBe('2027-01-11')
+})
+
 test('ao desligar o modo, o que avançou fica no último bloco em que esteve', () => {
   const task = (id: string, day: string, half: Half, halves = 1, extra: Partial<Task> = {}): Task => ({
     id, title: id, notes: '', deadline: null, start: { day, half }, halves, done: false, deleted: false, createdAt: 1, updatedAt: 1, ...extra,

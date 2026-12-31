@@ -42,7 +42,7 @@ try {
   await add(1, 'Rever o relatório anual', async () => {
     await page.getByRole('button', { name: 'Mais meio dia' }).tap()
     await page.getByRole('button', { name: 'Mais meio dia' }).tap()
-    await page.getByLabel('Data limite').fill('2026-12-30')
+    await page.getByLabel('Data limite', { exact: true }).fill('2026-12-30')
     await page.getByText('Passa da data limite').waitFor()
     await shot('2-janela')
   })
@@ -66,7 +66,7 @@ try {
   await page.getByRole('button', { name: /^Tarefas/ }).tap()
   await page.locator('.list-page .add').tap()
   await page.getByLabel('O que há para fazer').fill('Renovar o seguro do carro')
-  await page.getByLabel('Data limite').fill('2027-01-15')
+  await page.getByLabel('Data limite', { exact: true }).fill('2027-01-15')
   await page.getByRole('button', { name: 'Guardar' }).tap()
   await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor()
   await shot('4-por-planear')

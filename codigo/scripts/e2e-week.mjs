@@ -78,7 +78,37 @@ try {
   await cell(page, '2027-01-01', 1).locator('.fill').click()
   assert.equal(await page.getByLabel('Dia em que a faço').inputValue(), '2027-01-01')
   assert.ok(await page.getByRole('radio', { name: /Tarde/ }).isChecked())
-  await page.getByRole('button', { name: 'Fechar' }).click()
+  // Num bloco, a data limite é por defeito o dia em que ele acaba, até se escolher ou apagar à mão
+  const limit = (p = page) => p.getByLabel('Data limite', { exact: true })
+  assert.equal(await limit().inputValue(), '2027-01-01')
+  await page.getByRole('button', { name: 'Mais meio dia' }).click()
+  assert.equal(await limit().inputValue(), '2027-01-04')
+  await page.getByRole('button', { name: 'Deixar sem bloco' }).click()
+  assert.equal(await limit().inputValue(), '')
+  await page.getByLabel('Dia em que a faço').fill('2027-01-06')
+  assert.equal(await limit().inputValue(), '2027-01-07')
+  await page.getByRole('button', { name: 'Tirar a data limite' }).click()
+  await page.getByLabel('Dia em que a faço').fill('2026-12-31')
+  assert.equal(await limit().inputValue(), '')
+  await page.getByLabel('O que há para fazer').fill('Sem prazo')
+  await page.getByRole('button', { name: 'Guardar' }).click()
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  // A arrastar é igual: a que não tinha data limite fica com a do bloco, que muda com ela
+  const limitOf = async (where, title) => {
+    await block(page, where, title).click()
+    const value = await limit().inputValue()
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    return value
+  }
+  const tray = page.locator('.week-page .tray')
+  await drag(block(page, tray, 'Arrumar'), cell(page, '30', 1))
+  assert.equal(await limitOf(cell(page, '30', 1), 'Arrumar'), '2026-12-31')
+  await drag(block(page, cell(page, '30', 1), 'Arrumar'), cell(page, '29', 1))
+  assert.equal(await limitOf(cell(page, '29', 1), 'Arrumar'), '2026-12-30')
+  await drag(block(page, cell(page, '29', 1), 'Arrumar'), tray.locator('.lists'))
+  assert.equal(await limitOf(tray, 'Arrumar'), '')
+  await drag(block(page, tray, 'Renovar'), cell(page, '30', 1))
+  assert.equal(await limitOf(cell(page, '30', 1), 'Renovar'), '2027-01-15')
 
   // Uma concluída também se arrasta, com o modo acumular desligado e ligado, e não sai de lá sozinha
   const finished = 'Preparar a reunião'

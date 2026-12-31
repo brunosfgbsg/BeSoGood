@@ -1,7 +1,7 @@
 import { addDays, isDay, weekday, type Day } from './days'
 import { addMonths } from './month'
 import {
-  changeTask, createTask, currentSlot, isStarted, lastStart, place, setAccumulate, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
+  changeTask, createTask, currentSlot, endOf, isStarted, lastStart, place, setAccumulate, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
 } from './tasks'
 
 /*
@@ -51,7 +51,7 @@ const idOf = (series: string, day: Day) => `${series}@${day}`
 
 function occurrence(series: Task, day: Day): Task {
   const { repeat: _, ...task } = series
-  const start = series.start!
+  const start = { day, half: series.start!.half }
   return {
     ...task,
     id: idOf(series.id, day),
@@ -59,8 +59,10 @@ function occurrence(series: Task, day: Day): Task {
     done: false,
     doneIn: undefined,
     occurrence: day,
-    start: { day, half: start.half },
-    deadline: series.deadline && addDays(day, daysBetween(start.day, series.deadline)),
+    start,
+    deadline: series.deadlineAuto
+      ? endOf({ start, halves: series.halves })!.day
+      : series.deadline && addDays(day, daysBetween(series.start!.day, series.deadline)),
   }
 }
 

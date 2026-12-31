@@ -9,13 +9,13 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
 import { Tools, type View } from './components/TopBar'
 import { TasksPage } from './components/TasksPage'
-import { drop, Ghost, movedText, type Move } from './components/Tray'
+import { drop, Ghost, movedText } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
 import { monthRange } from './lib/month'
 import { changeFollowing, expand, storedTask, switchMode } from './lib/repeat'
 import {
-  accumulates, changeTask, completion, completed, createTask, lastStart, missed, place, planned, statusOf,
+  accumulates, changeTask, completion, completed, createTask, deadlineFor, lastStart, missed, place, planned, statusOf,
   type Draft, type PlacedTask, type Slot, type Task,
 } from './lib/tasks'
 import type { Answer } from './lib/google'
@@ -189,9 +189,9 @@ export function App({ answer }: { answer: Answer | null }) {
     apply([changeTask(storedTask(tasks!, task.id) ?? task, changes)], message)
 
   // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
-  const move: Move = (task, start) => {
+  const move = (task: Task, start: Slot | null, text = movedText(start)) => {
     if (!start) setList('planned')
-    void change(task, task.done && start ? { doneIn: start } : { start }, movedText(start))
+    void change(task, task.done && start ? { doneIn: start } : { start, ...deadlineFor(task, start) }, text)
   }
   const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone), (lifted, dropped) => {
     setLifting(lifted)
@@ -317,7 +317,7 @@ export function App({ answer }: { answer: Answer | null }) {
           onAdd={(start) => setEditing({ start })}
           choice={choice}
           dragging={dragging}
-          onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
+          onToday={(task) => move(task, { day: now, half: 0 }, 'Passou para hoje')}
         />
         <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onSearch={bar.onSearch} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
