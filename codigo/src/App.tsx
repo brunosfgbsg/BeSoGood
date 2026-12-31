@@ -191,7 +191,7 @@ export function App({ answer }: { answer: Answer | null }) {
   // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
   const move = (task: Task, start: Slot | null, text = movedText(start)) => {
     if (!start) setList('planned')
-    void change(task, task.done && start ? { doneIn: start } : { start, ...deadlineFor(task, start) }, text)
+    void change(task, task.done && start ? { doneIn: start, chosen: start } : { start, chosen: undefined, ...deadlineFor(task, start) }, text)
   }
   const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone), (lifted, dropped) => {
     setLifting(lifted)
@@ -206,13 +206,13 @@ export function App({ answer }: { answer: Answer | null }) {
     // Numa série, a repetição pertence à regra e não a cada vez.
     ...(!task.rule && { repeat }),
     ...((start?.day !== task.start?.day || start?.half !== task.start?.half) &&
-      (task.done && done && start ? { doneIn: start } : { start })),
+      (task.done && done && start ? { doneIn: start, chosen: start } : { start, chosen: undefined })),
   })
 
   /** Ao concluir uma que avançou, fica também gravado o último bloco em que esteve: é a ele que volta se for reaberta. */
   const finished = (task: PlacedTask, { start, halves }: Pick<Draft, 'start' | 'halves'>, done: boolean): Partial<Task> => ({
     ...completion({ start, halves }, done, now, hour, accumulate),
-    ...(done && task.carriedFrom && { start: lastStart(task, now, hour) }),
+    ...(done && task.carriedFrom && { start: lastStart(task, now, hour), chosen: task.since }),
   })
 
   const following = (task: PlacedTask, draft: Draft) => {

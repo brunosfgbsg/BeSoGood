@@ -23,6 +23,11 @@ export interface Task {
   deadlineAuto?: boolean
   /** Quando começa; null enquanto está por planear. */
   start: Slot | null
+  /**
+   * O último bloco que a tarefa ocupava quando a pessoa a pôs na agenda, se a app entretanto gravou outro em
+   * `start` (ao desligar o modo acumular ou ao concluir) ou se foi mudada já concluída. Só muda à mão.
+   */
+  chosen?: Slot
   /** Duração em meios dias. */
   halves: number
   done: boolean
@@ -202,8 +207,10 @@ export const completed = (tasks: Task[]) =>
 
 /** Uma tarefa como se mostra. Estes campos calculam-se e nunca se gravam. */
 export type PlacedTask = Task & {
-  /** De onde veio, se avançou para o presente. */
+  /** O bloco gravado, se avançou para o presente. */
   carriedFrom?: Slot
+  /** O último bloco onde a pessoa a pôs, sem contar com os avanços. É o que se mostra em «Desde». */
+  since?: Slot
   /** A acumular, a tarde já acabou mas o dia ainda não: continua no mesmo sítio e a tempo. */
   waiting?: boolean
   /** A regra da série, numa repetição. */
@@ -232,7 +239,7 @@ export function place(task: PlacedTask, day: Day, hour: number, accumulate: bool
   const end = endOf(task)
   if (!accumulate || !end || task.agendaOnly || !hasPassed(end, ENDS, day, hour)) return task
   if (end.day === day && end.half === 1) return { ...task, waiting: true }
-  return { ...task, start: startFor(task.halves, task.halves, currentSlot(day, hour)), carriedFrom: task.start! }
+  return { ...task, start: startFor(task.halves, task.halves, currentSlot(day, hour)), carriedFrom: task.start!, since: task.chosen ?? end }
 }
 
 /** Onde uma tarefa que avançou começava antes do último avanço: em princípio, o bloco útil anterior. */
@@ -345,6 +352,7 @@ export function isTask(value: unknown): value is Task {
     (t.deadlineAuto === undefined || typeof t.deadlineAuto === 'boolean') &&
     (t.start === null || isSlot(t.start)) &&
     (t.doneIn === undefined || isSlot(t.doneIn)) &&
+    (t.chosen === undefined || isSlot(t.chosen)) &&
     (t.priority === undefined || [0, 1, 2, 3].includes(t.priority as number)) &&
     (t.repeat === undefined || t.repeat === null || isRepeat(t.repeat)) &&
     (t.series === undefined || (typeof t.series === 'string' && isDay(t.occurrence))) &&

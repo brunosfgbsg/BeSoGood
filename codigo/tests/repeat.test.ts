@@ -129,3 +129,23 @@ test('ao desligar o modo, o que avançou fica no último bloco em que esteve', (
   const changed = switchMode([weekly], false, '2026-12-31', 14, 50).slice(1)
   expect(changed.map((t) => [t.id, t.occurrence, t.start])).toEqual([['s@2026-12-28', '2026-12-28', { day: '2026-12-31', half: 0 }]])
 })
+
+test('«Desde» é o último bloco onde a pessoa pôs a tarefa, sem contar com os avanços', () => {
+  const start = { day: '2026-12-28', half: 1 as const }
+  const task = createTask({ title: 'a', notes: '', deadline: null, start, halves: 2 }, 1)
+  const last = { day: '2026-12-29', half: 0 }
+  expect(place(task, '2026-12-31', 14, true).since).toEqual(last)
+  expect(place(task, '2027-01-04', 9, true).since).toEqual(last)
+  // Desligar e voltar a ligar, duas vezes
+  let tasks = [task]
+  for (const [day, hour] of [['2026-12-31', 14], ['2027-01-04', 9]] as const) {
+    tasks = mergeTasks(tasks, switchMode(tasks, false, day, hour, tasks[0].updatedAt + 1)).tasks
+    expect(tasks[0].start).not.toEqual(start)
+    expect(tasks[0].chosen).toEqual(last)
+    expect(isTask(tasks[0])).toBe(true)
+    expect(place(tasks[0], '2027-01-05', 9, true).since).toEqual(last)
+  }
+  // Numa série, cada vez tem o seu
+  const weekly = series('week', '2026-12-28', null, { chosen: last })
+  expect(storedTask([weekly], 's@2027-01-04')!.chosen).toBeUndefined()
+})

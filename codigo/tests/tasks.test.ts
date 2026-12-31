@@ -205,7 +205,7 @@ test('acumular: até à meia-noite, a da tarde está a tempo', () => {
 test('acumular: só avança o que ficou por fazer, e o original não muda', () => {
   const missed = createTask(draft({ start: at('2026-12-28', 0), halves: 2 }))
   const placed = place(missed, '2026-12-30', 15, true)
-  expect(placed).toEqual({ ...missed, start: at('2026-12-30', 0), carriedFrom: at('2026-12-28', 0) })
+  expect(placed).toEqual({ ...missed, start: at('2026-12-30', 0), carriedFrom: at('2026-12-28', 0), since: at('2026-12-28', 1) })
   expect(missed.start).toEqual(at('2026-12-28', 0))
   expect(statusOf(placed, '2026-12-30', 15)).toBe('now')
   expect(statusOf(place(missed, '2026-12-30', 20, true), '2026-12-30', 20)).toBe('now')

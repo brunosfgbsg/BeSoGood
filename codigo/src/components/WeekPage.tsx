@@ -88,7 +88,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
         <span className="meta">
           {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
           <RepeatMark task={task} />
-          {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
+          {task.since && <span>Desde {shortDate(task.since.day, now)}</span>}
           {tellingDeadline(task) && <span className={late ? 'late' : undefined}>Limite {shortDate(task.deadline!, now)}</span>}
         </span>
       </button>

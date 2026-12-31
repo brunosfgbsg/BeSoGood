@@ -173,7 +173,7 @@ try {
     assert.equal(await at(28, 1, 'Rever').count(), 0)
     await shot('semana-acumular')
     await at(30, 0, 'Rever').click()
-    await page.getByText('Avançou de seg, 28 dez, tarde.').waitFor()
+    await page.getByText('Avançou de ter, 29 dez, manhã.').waitFor()
     await shot('janela-acumular')
     await page.getByLabel('Notas').fill('Nota nova')
     await page.getByRole('button', { name: 'Guardar' }).click()
@@ -195,6 +195,10 @@ try {
     // Ligar e desligar: avança para o bloco atual e volta ao anterior
     await accumulate()
     await at(30, 0, 'Rever').waitFor()
+    // Depois de concluir, reabrir e trocar de modo, continua a dizer de onde a pessoa a pôs
+    await at(30, 0, 'Rever').click()
+    await page.getByText('Avançou de ter, 29 dez, manhã.').waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
     await accumulate()
     await at(29, 0, 'Rever').waitFor()
     assert.equal(await at(30, 0, 'Rever').count(), 0)
@@ -218,8 +222,9 @@ try {
     await accumulate()
     await doneAt(29, 1).click()
     await page.getByRole('button', { name: 'Reabrir' }).click()
-    // A última parte fica no bloco atual, e a outra logo antes
+    // A última parte fica no bloco atual, e a outra logo antes. Mudada à mão já concluída, conta esse bloco
     await at(30, 0, 'Rever').waitFor()
+    await at(30, 0, 'Rever').locator('.meta', { hasText: 'Desde 29 dez' }).waitFor({ state: 'attached' })
     await at(29, 1, 'Rever').waitFor()
     // Arrastar ou mudar o dia de uma que avançou escolhe um bloco novo, que fica
     await at(30, 0, 'Rever').click()

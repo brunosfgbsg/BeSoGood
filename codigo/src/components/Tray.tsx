@@ -61,7 +61,7 @@ export function Tray({ choice, now, drag, handle, status, onOpen, onAdd }: Props
               <SlotMark task={task} now={now} />
               {task.halves > 1 && <span>{durationLabel(task.halves)}</span>}
               <RepeatMark task={task} />
-              {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
+              {task.since && <span>Desde {shortDate(task.since.day, now)}</span>}
               {tellingDeadline(task) && <span>Limite {shortDate(task.deadline!, now)}</span>}
             </span>
           </button>

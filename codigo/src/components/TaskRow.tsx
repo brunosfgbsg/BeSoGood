@@ -48,7 +48,7 @@ export function TaskRow({ task, now, part, showStart, note, onOpen, onToggle, st
             {part && task.halves > 1 && !isDoneBlock(task) ? `, parte ${part} de ${task.halves}` : ''}
           </span>
           <RepeatMark task={task} />
-          {task.carriedFrom && <span>Desde {shortDate(task.carriedFrom.day, now)}</span>}
+          {task.since && <span>Desde {shortDate(task.since.day, now)}</span>}
           {tellingDeadline(task) && (
             <span className={late ? 'late' : undefined}>
               {!task.done && !isOverdue(task, now) && endsAfterDeadline(task)

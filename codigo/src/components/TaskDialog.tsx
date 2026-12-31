@@ -202,9 +202,9 @@ export function TaskDialog({
           </div>
         )}
 
-        {task?.carriedFrom && start === initial && (
+        {task?.since && start === initial && (
           <p className="ends">
-            Avançou de {weekdayShort(task.carriedFrom.day)}, {chipDate(task.carriedFrom.day)}, {HALF_NAMES[task.carriedFrom.half].toLowerCase()}.
+            Avançou de {weekdayShort(task.since.day)}, {chipDate(task.since.day)}, {HALF_NAMES[task.since.half].toLowerCase()}.
           </p>
         )}
         {end && !task?.done && (halves > 1 || late) && (

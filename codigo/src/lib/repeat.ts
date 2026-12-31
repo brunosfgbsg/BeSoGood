@@ -58,6 +58,7 @@ function occurrence(series: Task, day: Day): Task {
     series: series.id,
     done: false,
     doneIn: undefined,
+    chosen: undefined,
     occurrence: day,
     start,
     deadline: series.deadlineAuto
@@ -137,9 +138,9 @@ export function switchMode(tasks: Task[], on: boolean, now: Day, hour: number, a
   const moved = expand(tasks, now, hour, now, now, true)
     .map((task) => place(task, now, hour, true))
     .filter((task) => task.carriedFrom)
-    .map((task) => ({ stored: storedTask(tasks, task.id)!, start: lastStart(task, now, hour)! }))
+    .map((task) => ({ stored: storedTask(tasks, task.id)!, start: lastStart(task, now, hour)!, chosen: task.since }))
     .filter(({ stored, start }) => key(stored.start!) !== key(start))
-  return [settings, ...moved.map(({ stored, start }) => changeTask(stored, { start }, at))]
+  return [settings, ...moved.map(({ stored, start, chosen }) => changeTask(stored, { start, chosen }, at))]
 }
 
 /**
