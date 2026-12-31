@@ -184,20 +184,39 @@ try {
     await page.reload()
     await page.locator('.week-page [data-drop="2026-12-30-0"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
     await accumulate()
-    // Sem o modo, continua onde foi concluída; ao reabrir, volta ao bloco planeado
-    await page.locator('.week-page [data-drop="2026-12-30-0"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
+    // Sem o modo, continua onde foi concluída; ao reabrir, volta ao último bloco em que esteve
+    const doneAt = (day, half) => page.locator(`.week-page [data-drop="2026-12-${day}-${half}"] .block[data-status=done]`, { hasText: 'Rever' })
+    await doneAt(30, 0).waitFor()
     assert.equal(await at(28, 1, 'Rever').count(), 0)
-    await at(30, 0, 'Rever').click()
+    await doneAt(30, 0).click()
     await page.getByRole('button', { name: 'Reabrir' }).click()
-    await at(28, 1, 'Rever').waitFor()
-    // Concluída com o modo desligado, fica no bloco que já passou, e continua lá ao voltar a ligar
-    await at(28, 1, 'Rever').click()
-    await page.getByRole('button', { name: 'Concluir' }).click()
-    const inItsBlock = page.locator('.week-page [data-drop="2026-12-29-0"] .block[data-status=done]', { hasText: 'Rever' })
-    await inItsBlock.waitFor()
+    // O dia inteiro é um só bloco, na célula da manhã
+    await page.locator('.week-page [data-drop="2026-12-29-0"] .block[data-position=whole]', { hasText: 'Rever' }).waitFor()
+    // Ligar e desligar: avança para o bloco atual e volta ao anterior
     await accumulate()
-    await inItsBlock.waitFor()
-    await inItsBlock.click()
+    await at(30, 0, 'Rever').waitFor()
+    await accumulate()
+    await at(29, 0, 'Rever').waitFor()
+    assert.equal(await at(30, 0, 'Rever').count(), 0)
+    // Concluída com o modo desligado, fica no bloco que já passou, e continua lá ao voltar a ligar
+    await at(29, 0, 'Rever').click()
+    await page.getByRole('button', { name: 'Concluir' }).click()
+    await doneAt(29, 1).waitFor()
+    await accumulate()
+    await doneAt(29, 1).waitFor()
+    // Uma concluída muda-se à mão nos dois modos, e fica onde se puser
+    const setDay = async (from, half, day) => {
+      await doneAt(from, half).click()
+      await page.getByLabel('Dia em que a faço').fill(`2026-12-${day}`)
+      await page.getByRole('button', { name: 'Guardar' }).click()
+      await doneAt(day, half).waitFor()
+    }
+    await setDay(29, 1, 28)
+    await accumulate()
+    await doneAt(28, 1).waitFor()
+    await setDay(28, 1, 29)
+    await accumulate()
+    await doneAt(29, 1).click()
     await page.getByRole('button', { name: 'Reabrir' }).click()
     // A última parte fica no bloco atual, e a outra logo antes
     await at(30, 0, 'Rever').waitFor()

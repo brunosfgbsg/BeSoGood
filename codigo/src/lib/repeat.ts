@@ -1,7 +1,7 @@
 import { addDays, isDay, weekday, type Day } from './days'
 import { addMonths } from './month'
 import {
-  changeTask, createTask, currentSlot, isStarted, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
+  changeTask, createTask, currentSlot, isStarted, lastStart, place, setAccumulate, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
 } from './tasks'
 
 /*
@@ -123,6 +123,21 @@ export function expand(
       })
   }
   return result
+}
+
+/**
+ * Liga ou desliga o modo acumular. Ao desligar, o que tinha avançado fica gravado no último bloco em que
+ * esteve antes do bloco atual, e é lá que passa a estar.
+ */
+export function switchMode(tasks: Task[], on: boolean, now: Day, hour: number, at = Date.now()): Task[] {
+  const settings = setAccumulate(tasks, on, at)
+  if (on) return [settings]
+  const moved = expand(tasks, now, hour, now, now, true)
+    .map((task) => place(task, now, hour, true))
+    .filter((task) => task.carriedFrom)
+    .map((task) => ({ stored: storedTask(tasks, task.id)!, start: lastStart(task, now, hour)! }))
+    .filter(({ stored, start }) => key(stored.start!) !== key(start))
+  return [settings, ...moved.map(({ stored, start }) => changeTask(stored, { start }, at))]
 }
 
 /**

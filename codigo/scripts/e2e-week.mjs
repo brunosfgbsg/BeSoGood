@@ -80,6 +80,17 @@ try {
   assert.ok(await page.getByRole('radio', { name: /Tarde/ }).isChecked())
   await page.getByRole('button', { name: 'Fechar' }).click()
 
+  // Uma concluída também se arrasta, com o modo acumular desligado e ligado, e não sai de lá sozinha
+  const finished = 'Preparar a reunião'
+  for (const [from, to] of [[['28', 0], ['29', 1]], [['29', 1], ['28', 1]]]) {
+    await drag(block(page, cell(page, ...from), finished), cell(page, ...to))
+    await block(page, cell(page, ...to), finished).waitFor()
+    await page.getByRole('button', { name: 'Definições' }).click()
+    await page.getByRole('switch', { name: 'Acumular para o presente' }).click()
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    assert.equal(await block(page, cell(page, ...to), finished).getAttribute('data-status'), 'done')
+  }
+
   // Reabre na semana, e os dias abrem a página do dia
   await page.reload()
   await page.getByRole('button', { name: 'Semana seguinte' }).click()

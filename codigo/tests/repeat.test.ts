@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { parse, serialize } from '../src/lib/backup'
-import { changeFollowing, datesOf, expand, storedTask } from '../src/lib/repeat'
+import { changeFollowing, datesOf, expand, storedTask, switchMode } from '../src/lib/repeat'
 import {
-  changeTask, completion, createTask, isTask, mergeTasks, missed, place, planned, type Repeat, type Task,
+  accumulates, changeTask, completion, createTask, isTask, mergeTasks, missed, place, planned, type Half, type Repeat, type Task,
 } from '../src/lib/tasks'
 
 const rule = (every: Repeat['every'], until: string | null = null): Repeat => ({ every, until })
@@ -82,4 +82,44 @@ test('alterar ou apagar esta e as seguintes', () => {
   expect(after(mergeTasks(changeFollowing(all, from, next), changeFollowing(all, from, next)).tasks).filter((t) => t.title === 'Regar menos' && t.start!.day === '2027-01-06')).toHaveLength(1)
   // A partir da primeira, a série antiga desaparece
   expect(changeFollowing([master], storedTask([master], 's@2026-12-01')!, null)[0].deleted).toBe(true)
+})
+
+test('ao desligar o modo, o que avançou fica no último bloco em que esteve', () => {
+  const task = (id: string, day: string, half: Half, halves = 1, extra: Partial<Task> = {}): Task => ({
+    id, title: id, notes: '', deadline: null, start: { day, half }, halves, done: false, deleted: false, createdAt: 1, updatedAt: 1, ...extra,
+  })
+  /** O bloco em que começa, depois de desligar nesse momento. */
+  const off = (tasks: Task[], now: string, hour: number) => {
+    const { tasks: after } = mergeTasks(tasks, switchMode(tasks, false, now, hour, 50))
+    expect(accumulates(after)).toBe(false)
+    return after.filter((t) => t.id !== 'definicoes')
+  }
+  const start = (t: Task, now: string, hour: number) => {
+    const [{ start }] = off([t], now, hour)
+    return `${start!.day.slice(5)}${start!.half ? 't' : 'm'}`
+  }
+  const monday = task('a', '2026-12-28', 0)
+  expect(start(monday, '2026-12-28', 14)).toBe('12-28m')
+  expect(start(monday, '2026-12-31', 14)).toBe('12-31m')
+  expect(start(monday, '2026-12-31', 10)).toBe('12-30t')
+  // Segunda de manhã e ao fim de semana, o anterior é sexta à tarde
+  expect(start(monday, '2027-01-04', 10)).toBe('01-01t')
+  expect(start(monday, '2027-01-02', 15)).toBe('01-01t')
+  // Dois blocos: recua só um
+  expect(start(task('b', '2026-12-28', 0, 2), '2026-12-31', 14)).toBe('12-30t')
+  // Marcada para sábado, não recua para antes do que estava
+  expect(start(task('c', '2027-01-02', 0), '2027-01-04', 10)).toBe('01-02m')
+  // A tempo, futura ou concluída: não se grava nada
+  for (const t of [task('d', '2026-12-31', 1), task('e', '2027-01-05', 0), { ...monday, done: true, doneIn: { day: '2026-12-29', half: 0 } } as Task])
+    expect(switchMode([t], false, '2026-12-31', 20, 50)).toHaveLength(1)
+  // Ligar e voltar a desligar no mesmo bloco dá o mesmo, e entretanto avança outra vez
+  const once = off([monday], '2026-12-31', 14)
+  expect(place(once[0], '2026-12-31', 14, true).start).toEqual({ day: '2026-12-31', half: 1 })
+  expect(off(once, '2026-12-31', 15)).toEqual(once)
+  // Dois dispositivos no mesmo momento gravam o mesmo
+  expect(switchMode([monday], false, '2026-12-31', 14, 50)).toEqual(switchMode([monday], false, '2026-12-31', 14, 50))
+  // Numa série, só muda a vez que avançou
+  const weekly = series('week', '2026-12-21')
+  const changed = switchMode([weekly], false, '2026-12-31', 14, 50).slice(1)
+  expect(changed.map((t) => [t.id, t.occurrence, t.start])).toEqual([['s@2026-12-28', '2026-12-28', { day: '2026-12-31', half: 0 }]])
 })

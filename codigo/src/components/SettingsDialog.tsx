@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { exportTasks, parse } from '../lib/backup'
-import { accumulates, mergeTasks, setAccumulate, SHARED_SETTINGS, type Task } from '../lib/tasks'
+import { accumulates, mergeTasks, SHARED_SETTINGS, type Task } from '../lib/tasks'
 import { chooseTheme, themeChoice, type ThemeChoice } from '../lib/theme'
 import { installLatest, VERSION } from '../lib/updates'
 import type { Sync } from '../lib/useSync'
@@ -16,11 +16,12 @@ interface Props {
   calendars: Calendars
   tasks: Task[]
   save: (tasks: Task[]) => Promise<boolean>
+  onAccumulate: (on: boolean) => void
   notify: (text: string) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ sync, calendars, tasks, save, notify, onClose }: Props) {
+export function SettingsDialog({ sync, calendars, tasks, save, onAccumulate, notify, onClose }: Props) {
   const [theme, setTheme] = useState(themeChoice)
   const [status, setStatus] = useState('')
   const [writing, setWriting] = useState(false)
@@ -81,11 +82,11 @@ export function SettingsDialog({ sync, calendars, tasks, save, notify, onClose }
         <label className="toggle">
           Acumular para o presente
           <input type="checkbox" role="switch" checked={accumulates(tasks)}
-            onChange={(e) => void save([setAccumulate(tasks, e.target.checked)])} />
+            onChange={(e) => onAccumulate(e.target.checked)} />
         </label>
         <p className="hint">
-          O que não foi concluído avança sozinho, até a última parte da tarefa ficar no bloco atual: às 13:00 se acabava de manhã, à meia-noite se acabava à tarde. O bloco original fica guardado, e as tarefas voltam
-          a ele se desligares.{sync.repo && ' Vale para todos os teus dispositivos.'}
+          O que não foi concluído avança sozinho, até a última parte da tarefa ficar no bloco atual: às 13:00 se acabava de manhã, à meia-noite se acabava à tarde. Se desligares, cada tarefa
+          fica no bloco onde estava antes do último avanço. As concluídas não mudam.{sync.repo && ' Vale para todos os teus dispositivos.'}
         </p>
       </section>
 

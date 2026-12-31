@@ -13,9 +13,9 @@ import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
 import { monthRange } from './lib/month'
-import { changeFollowing, expand, storedTask } from './lib/repeat'
+import { changeFollowing, expand, storedTask, switchMode } from './lib/repeat'
 import {
-  accumulates, changeTask, completion, completed, createTask, missed, place, planned, statusOf,
+  accumulates, changeTask, completion, completed, createTask, lastStart, missed, place, planned, statusOf,
   type Draft, type PlacedTask, type Slot, type Task,
 } from './lib/tasks'
 import type { Answer } from './lib/google'
@@ -209,6 +209,12 @@ export function App({ answer }: { answer: Answer | null }) {
       (task.done && done && start ? { doneIn: start } : { start })),
   })
 
+  /** Ao concluir uma que avançou, fica também gravado o último bloco em que esteve: é a ele que volta se for reaberta. */
+  const finished = (task: PlacedTask, { start, halves }: Pick<Draft, 'start' | 'halves'>, done: boolean): Partial<Task> => ({
+    ...completion({ start, halves }, done, now, hour, accumulate),
+    ...(done && task.carriedFrom && { start: lastStart(task, now, hour) }),
+  })
+
   const following = (task: PlacedTask, draft: Draft) => {
     const original = storedTask(tasks, task.id)!
     return changeFollowing(tasks, original, { ...draft, start: edits(task, draft).start === undefined ? original.start : draft.start })
@@ -235,7 +241,7 @@ export function App({ answer }: { answer: Answer | null }) {
       }
       const saved = scope === 'following'
         ? await apply(following(task, draft), 'Alterada esta e as seguintes')
-        : await change(task, { ...edits(task, draft, done), ...(done !== undefined && completion(draft, done, now, hour, accumulate)) },
+        : await change(task, { ...(done !== undefined && finished(task, draft, done)), ...edits(task, draft, done) },
           done ? 'Tarefa concluída' : undefined)
       if (saved) finish()
       return
@@ -276,7 +282,7 @@ export function App({ answer }: { answer: Answer | null }) {
 
   const actions = {
     onOpen: (task: PlacedTask) => setEditing({ task }),
-    onToggle: (task: PlacedTask) => void change(task, completion(task, !task.done, now, hour, accumulate), task.done ? undefined : 'Tarefa concluída'),
+    onToggle: (task: PlacedTask) => void change(task, finished(task, task, !task.done), task.done ? undefined : 'Tarefa concluída'),
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
@@ -410,7 +416,7 @@ export function App({ answer }: { answer: Answer | null }) {
       )}
       {event && <EventDialog {...event} onClose={() => setEvent(null)} />}
       {settingsOpen && (
-        <SettingsDialog calendars={calendars} sync={sync} tasks={tasks} save={save} notify={notify} onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog calendars={calendars} sync={sync} tasks={tasks} save={save} onAccumulate={(on) => void save(switchMode(tasks, on, now, hour))} notify={notify} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   )

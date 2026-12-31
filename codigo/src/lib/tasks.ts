@@ -205,7 +205,8 @@ export function currentSlot(day: Day, hour: number): Slot {
  * Onde se mostra uma tarefa. As concluídas ficam no meio dia em que foram concluídas. A acumular para
  * o presente, uma tarefa que ficou por fazer avança só o suficiente para a última parte ficar no bloco atual;
  * as outras partes ficam antes dela. A que acaba à tarde só avança à meia-noite.
- * É só uma forma de ver: o bloco escolhido continua gravado em `start`.
+ * Calcula-se pelas horas e não se grava a cada avanço: assim dá o mesmo com a app fechada e em todos os
+ * dispositivos, sem alterações que choquem ao sincronizar. O que fica gravado é `lastStart`.
  */
 export function place(task: PlacedTask, day: Day, hour: number, accumulate: boolean): PlacedTask {
   if (task.deleted) return task
@@ -214,6 +215,19 @@ export function place(task: PlacedTask, day: Day, hour: number, accumulate: bool
   if (!accumulate || !end || task.agendaOnly || !hasPassed(end, ENDS, day, hour)) return task
   if (end.day === day && end.half === 1) return { ...task, waiting: true }
   return { ...task, start: startFor(task.halves, task.halves, currentSlot(day, hour)), carriedFrom: task.start! }
+}
+
+/** Onde uma tarefa que avançou começava antes do último avanço: em princípio, o bloco útil anterior. */
+export function lastStart(task: PlacedTask, day: Day, hour: number): Slot | null {
+  if (!task.carriedFrom) return task.start
+  const { day: today, half } = currentSlot(day, hour)
+  let before: Slot = { day: today, half: 0 }
+  if (half === 0) {
+    before = { day: addDays(today, -1), half: 1 }
+    while (isWeekend(before.day)) before.day = addDays(before.day, -1)
+  }
+  const planned = endOf({ start: task.carriedFrom, halves: task.halves })
+  return slotKey({ start: before }) <= slotKey({ start: planned }) ? task.carriedFrom : startFor(task.halves, task.halves, before)
 }
 
 /** O meio dia em que se está a trabalhar ou, fora de horas, o último que acabou. */
@@ -226,7 +240,7 @@ export function workedSlot(day: Day, hour: number): Slot {
 }
 
 /**
- * O que muda ao concluir ou reabrir. Ao reabrir, volta ao bloco que estava planeado.
+ * O que muda ao concluir ou reabrir. Ao reabrir, volta ao bloco em `start`.
  * Sem acumular, uma tarefa cujo bloco já passou fica concluída nesse bloco, e não a esta hora.
  */
 export function completion(
