@@ -31,6 +31,7 @@ async function open(options, name) {
   await page.getByRole('button', { name: 'Definições' }).click()
   await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
   await page.getByText('6 tarefas importadas').waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
   await page.getByRole('button', { name: 'Semana', exact: true }).filter({ visible: true }).click()
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   assert.ok(wide <= 0, `${name}: sai ${wide}px do ecrã`)
@@ -60,9 +61,9 @@ try {
   }
   await drag(block(page, cell(page, '29', 0), 'Ligar'), cell(page, '30', 1))
   await block(page, cell(page, '30', 1), 'Ligar').waitFor()
-  await page.getByText('Passou para quarta-feira, 30 de dezembro, tarde').waitFor()
+  assert.equal(await page.locator('.toast').count(), 0, 'sem avisos')
   assert.equal(await page.locator('dialog').count(), 0, 'arrastar não abre a tarefa')
-  await page.getByRole('button', { name: 'Anular' }).click()
+  await drag(block(page, cell(page, '30', 1), 'Ligar'), cell(page, '29', 0))
   await block(page, cell(page, '29', 0), 'Ligar').waitFor()
 
   // Da lista para um dia, e de volta
@@ -136,9 +137,10 @@ try {
   const before = await stored()
   assert.ok(before.includes('Ligar'))
   await drag(block(page, cell(page, '29', 0), 'Ligar'), cell(page, '28', 1))
-  await page.getByText('Não dá para mover para um bloco que já passou').waitFor()
+  await page.waitForTimeout(200)
   if (shots) await page.screenshot({ path: `${shots}/w-recusada.png` })
-  assert.equal(await page.getByRole('button', { name: 'Anular' }).count(), 0)
+  assert.equal(await stored(), before)
+  assert.equal(await page.locator('.toast').count(), 0)
   await block(page, cell(page, '29', 0), 'Ligar').click()
   await page.getByLabel('Dia em que a faço').fill('2026-12-28')
   await page.getByText('Esse bloco já passou.').waitFor()

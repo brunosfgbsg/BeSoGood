@@ -1,5 +1,5 @@
-import { durationLabel, HALF_NAMES, startFor, tellingDeadline, type PlacedTask, type Slot, type Status, type Task } from '../lib/tasks'
-import { longDate, shortDate, type Day } from '../lib/days'
+import { durationLabel, startFor, tellingDeadline, type PlacedTask, type Slot, type Status, type Task } from '../lib/tasks'
+import { shortDate, type Day } from '../lib/days'
 import type { Drag, Handle } from '../lib/useDrag'
 import { Plus } from './icons'
 import { EMPTY, ListTabs, type ListChoice } from './ListTabs'
@@ -11,11 +11,6 @@ const UNPLANNED = 'unplanned'
 export type Move = (task: Task, start: Slot | null) => void
 
 export const zoneOf = ({ day, half }: Slot) => `${day}-${half}`
-
-export const movedText = (start: Slot | null) =>
-  start
-    ? `Passou para ${longDate(start.day).toLowerCase()}, ${HALF_NAMES[start.half].toLowerCase()}`
-    : 'Ficou sem bloco, na lista «Em aberto»'
 
 /** O que acontece ao largar a parte `part` de uma tarefa numa zona. A parte 0 é a tarefa inteira, vinda de uma lista. */
 export function drop(tasks: PlacedTask[], onMove: Move, dragged: Task, part: number, zone: string) {

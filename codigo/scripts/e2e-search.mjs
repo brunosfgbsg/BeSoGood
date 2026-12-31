@@ -93,7 +93,8 @@ async function open(colorScheme, size = 'fechado') {
   const tab = (name) => page.locator('button:visible', { hasText: '' }).and(page.getByRole('button', { name, exact: true })).first()
   await tab('Definições').click()
   await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
-  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.getByText(/tarefas? importadas?$/).waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
   return { context, page, tab, fold }
 }
 
@@ -158,7 +159,7 @@ try {
     await search.getByRole('button', { name: /^Ver na agenda: Corrida/ }).click()
     await page.locator('.week-page .event', { hasText: 'Corrida' }).waitFor()
 
-    // Mudar uma tarefa a partir da pesquisa volta à agenda, com «Anular» à vista
+    // Mudar uma tarefa a partir da pesquisa volta à agenda
     await page.keyboard.press('Control+k')
     await input.fill('seguro')
     await search.locator('.task .body').click()

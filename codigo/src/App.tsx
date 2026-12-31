@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DayIcon, ListIcon, MonthIcon, WeekIcon } from './components/icons'
 import { DayPage } from './components/DayPage'
 import { MonthPage } from './components/MonthPage'
@@ -9,7 +9,7 @@ import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
 import { Tools, type View } from './components/TopBar'
 import { TasksPage } from './components/TasksPage'
-import { drop, Ghost, movedText } from './components/Tray'
+import { drop, Ghost } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
 import { monthRange } from './lib/month'
@@ -25,7 +25,6 @@ import { useDrag } from './lib/useDrag'
 import { useSync } from './lib/useSync'
 import { useTasks } from './lib/useTasks'
 
-interface Toast { text: string; undo?: () => void }
 type Editing = { task: PlacedTask } | { start: Slot | null; copy?: Draft }
 
 /** O dia e a hora certa, como «2026-12-30 14». Só muda quando muda a hora. */
@@ -109,9 +108,9 @@ export function App({ answer }: { answer: Answer | null }) {
   const [searching, setSearching] = useState(false)
   const calendars = useCalendars(answer, { view, day })
   const [event, setEvent] = useState<OpenEvent | null>(null)
-  const [toast, setToast] = useState<Toast | null>(null)
-  const notify = useCallback((text: string, undo?: () => void) => setToast({ text, undo }), [])
-  const { tasks, save: store, read } = useTasks(notify)
+  /** O que correu mal. O que corre bem vê-se na própria agenda, sem avisos. */
+  const [failure, setFailure] = useState('')
+  const { tasks, save: store, read } = useTasks(setFailure)
   const sync = useSync(read, store)
   const save = async (changed: Task[]) => {
     const saved = await store(changed)
@@ -125,11 +124,8 @@ export function App({ answer }: { answer: Answer | null }) {
     const failed = sync.repo ? await sync.now() : null
     const problem = await calendars.sync()
     setRefreshing(false)
-    const done = [sync.repo && !failed && 'Tarefas', problem === '' && 'Compromissos'].filter(Boolean)
-    if (failed) notify(failed.message)
-    else if (problem) notify(problem)
-    else if (done.length === 0) notify('Só neste dispositivo: não há nada para ir buscar')
-    else notify(done.length === 2 ? 'Tarefas e compromissos atualizados' : `${done[0]} ${done[0] === 'Tarefas' ? 'atualizadas' : 'atualizados'}`)
+    if (failed) setFailure(failed.message)
+    else if (problem) setFailure(problem)
   }
   const [updateReady, setUpdateReady] = useState(false)
   useEffect(() => watchForUpdates(() => setUpdateReady(true)), [])
@@ -139,7 +135,7 @@ export function App({ answer }: { answer: Answer | null }) {
     try {
       await installLatest()
     } catch {
-      notify('Não foi possível atualizar. Tenta outra vez nas Definições.')
+      setFailure('Não foi possível atualizar. Tenta outra vez nas Definições.')
     }
   }
 
@@ -164,10 +160,10 @@ export function App({ answer }: { answer: Answer | null }) {
   }, [now])
 
   useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 6000)
+    if (!failure) return
+    const timer = setTimeout(() => setFailure(''), 6000)
     return () => clearTimeout(timer)
-  }, [toast])
+  }, [failure])
 
   // O que se vê. Para gravar, parte-se sempre da tarefa original, e não de como se mostra.
   const accumulate = !!tasks && accumulates(tasks)
@@ -176,25 +172,14 @@ export function App({ answer }: { answer: Answer | null }) {
   const shown = tasks &&
     expand(tasks, now, hour, range.from, range.to, accumulate).map((task) => place(task, now, hour, accumulate))
 
-  /** Grava, e deixa anular. O que não existia antes fica apagado ao anular. */
-  const apply = async (changed: Task[], message?: string): Promise<boolean> => {
-    const before = changed.map((task) => storedTask(tasks!, task.id) ?? { ...task, deleted: true })
-    if (!(await save(changed))) return false
-    if (message)
-      notify(message, () => void save(before.map((task, i) => changeTask({ ...task, updatedAt: changed[i].updatedAt }, {}))))
-    return true
-  }
-
-  const change = (task: Task, changes: Partial<Task>, message?: string) =>
-    apply([changeTask(storedTask(tasks!, task.id) ?? task, changes)], message)
+  const change = (task: Task, changes: Partial<Task>) => save([changeTask(storedTask(tasks!, task.id) ?? task, changes)])
 
   // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
-  const move = (task: Task, start: Slot | null, text = movedText(start)) => {
-    // A acumular, voltaria logo ao bloco atual: não se grava nada.
-    if (start && !task.done && advances({ start, halves: task.halves }, now, hour, accumulate))
-      return notify('Não dá para mover para um bloco que já passou')
+  const move = (task: Task, start: Slot | null) => {
+    // A acumular, voltaria logo ao bloco atual: fica onde está e não se grava nada.
+    if (start && !task.done && advances({ start, halves: task.halves }, now, hour, accumulate)) return
     if (!start) setList('planned')
-    void change(task, task.done && start ? { doneIn: start, chosen: start } : { start, chosen: undefined, ...deadlineFor(task, start) }, text)
+    void change(task, task.done && start ? { doneIn: start, chosen: start } : { start, chosen: undefined, ...deadlineFor(task, start) })
   }
   const dragging = useDrag((task, part, zone) => shown && drop(shown, move, task, part, zone), (lifted, dropped) => {
     setLifting(lifted)
@@ -223,7 +208,7 @@ export function App({ answer }: { answer: Answer | null }) {
     return changeFollowing(tasks, original, { ...draft, start: edits(task, draft).start === undefined ? original.start : draft.start })
   }
 
-  /** Depois de mudar uma tarefa aberta a partir da pesquisa, volta-se à agenda, onde está o «Anular». */
+  /** Depois de mudar uma tarefa aberta a partir da pesquisa, volta-se à agenda, onde se vê o resultado. */
   const finish = () => {
     setEditing(null)
     setSearching(false)
@@ -237,24 +222,19 @@ export function App({ answer }: { answer: Answer | null }) {
         // Passou a repetir-se e ficou feita ao mesmo tempo: a feita é só a primeira vez.
         const series = changeTask(storedTask(tasks, task.id)!, edits(task, draft, false))
         const first = storedTask([series], `${series.id}@${series.start!.day}`)!
-        if (!(await apply([series, changeTask(first, completion(first, true, now, hour, accumulate))]))) return
-        notify('Tarefa concluída')
+        if (!(await save([series, changeTask(first, completion(first, true, now, hour, accumulate))]))) return
         finish()
         return
       }
       const saved = scope === 'following'
-        ? await apply(following(task, draft), 'Alterada esta e as seguintes')
-        : await change(task, { ...(done !== undefined && finished(task, draft, done)), ...edits(task, draft, done) },
-          done ? 'Tarefa concluída' : undefined)
+        ? await save(following(task, draft))
+        : await change(task, { ...(done !== undefined && finished(task, draft, done)), ...edits(task, draft, done) })
       if (saved) finish()
       return
     }
     if (!(await save([createTask(draft)]))) return
     // Sem bloco não se vê na agenda: mostra-se a lista onde ficou.
-    if (!draft.start) {
-      setList('planned')
-      notify('Guardada sem bloco, na lista «Em aberto»')
-    }
+    if (!draft.start) setList('planned')
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
     finish()
@@ -265,18 +245,18 @@ export function App({ answer }: { answer: Answer | null }) {
     finish()
     if ('task' in editing) {
       const { task } = editing
-      if (scope === 'following') await apply(following(task, draft), 'Alterada esta e as seguintes')
-      else await change(task, edits(task, draft), task.rule ? 'Alterada só desta vez' : 'Alterações guardadas')
+      if (scope === 'following') await save(following(task, draft))
+      else await change(task, edits(task, draft))
       return
     }
     if (!draft.start) setList('planned')
-    if (await apply([createTask(draft)], draft.start ? 'Tarefa criada' : 'Guardada sem bloco, na lista «Em aberto»')) void navigator.storage?.persist?.()
+    if (await save([createTask(draft)])) void navigator.storage?.persist?.()
   }
 
   const remove = async (task: Task, scope: Scope) => {
     finish()
-    if (scope === 'following') await apply(changeFollowing(tasks, storedTask(tasks, task.id)!, null), 'Apagada esta e as seguintes')
-    else await change(task, { deleted: true }, 'Tarefa apagada')
+    if (scope === 'following') await save(changeFollowing(tasks, storedTask(tasks, task.id)!, null))
+    else await change(task, { deleted: true })
   }
 
   const lists = { missed: missed(shown, now, hour), planned: planned(shown, now, hour), done: completed(shown) }
@@ -285,7 +265,7 @@ export function App({ answer }: { answer: Answer | null }) {
 
   const actions = {
     onOpen: (task: PlacedTask) => setEditing({ task }),
-    onToggle: (task: PlacedTask) => void change(task, finished(task, task, !task.done), task.done ? undefined : 'Tarefa concluída'),
+    onToggle: (task: PlacedTask) => void change(task, finished(task, task, !task.done)),
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
@@ -320,7 +300,7 @@ export function App({ answer }: { answer: Answer | null }) {
           onAdd={(start) => setEditing({ start })}
           choice={choice}
           dragging={dragging}
-          onToday={(task) => move(task, { day: now, half: 0 }, 'Passou para hoje')}
+          onToday={(task) => move(task, { day: now, half: 0 })}
         />
         <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onSearch={bar.onSearch} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
@@ -372,21 +352,7 @@ export function App({ answer }: { answer: Answer | null }) {
             <button onClick={() => void update()}>Atualizar</button>
           </div>
         )}
-        {toast && (
-          <div className="toast">
-            {toast.text}
-            {toast.undo && (
-              <button
-                onClick={() => {
-                  toast.undo?.()
-                  setToast(null)
-                }}
-              >
-                Anular
-              </button>
-            )}
-          </div>
-        )}
+        {failure && <div className="toast">{failure}</div>}
       </div>
 
       {/* Antes das outras janelas: o que se abre a partir daqui fica por cima. */}
@@ -420,7 +386,7 @@ export function App({ answer }: { answer: Answer | null }) {
       )}
       {event && <EventDialog {...event} onClose={() => setEvent(null)} />}
       {settingsOpen && (
-        <SettingsDialog calendars={calendars} sync={sync} tasks={tasks} save={save} onAccumulate={(on) => void save(switchMode(tasks, on, now, hour))} notify={notify} onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog calendars={calendars} sync={sync} tasks={tasks} save={save} onAccumulate={(on) => void save(switchMode(tasks, on, now, hour))} onClose={() => setSettingsOpen(false)} />
       )}
     </div>
   )

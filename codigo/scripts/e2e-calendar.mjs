@@ -107,7 +107,8 @@ async function open(colorScheme, size = 'fechado') {
   const tab = (name) => page.locator('.tabs').getByRole('button', { name })
   await tab('Definições').click()
   await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
-  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.getByText(/tarefas? importadas?$/).waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
   return { context, page, tab, fold }
 }
 const stored = (page) => page.evaluate(() => new Promise((resolve, reject) => {
@@ -279,8 +280,10 @@ try {
       await tab(name).click()
       const calls = google.calls
       await refresh.click()
-      await page.getByText('Compromissos atualizados').waitFor()
+      for (let i = 0; i < 40 && google.calls === calls; i++) await page.waitForTimeout(50)
       assert.ok(google.calls > calls, `${name}: não atualizou`)
+      await page.waitForTimeout(300)
+      assert.equal(await page.locator('.toast').count(), 0)
     }
     await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
     // Com os compromissos escondidos e sem autorização, não sai para o Google
@@ -289,7 +292,7 @@ try {
     await tab('Tarefas').click()
     const asks = google.asked.length
     await refresh.click()
-    await page.getByText('não há nada para ir buscar').waitFor()
+    await page.waitForTimeout(500)
     assert.equal(google.asked.length, asks)
     await tab('Semana').click()
     await toggle.click()

@@ -17,15 +17,15 @@ interface Props {
   tasks: Task[]
   save: (tasks: Task[]) => Promise<boolean>
   onAccumulate: (on: boolean) => void
-  notify: (text: string) => void
   onClose: () => void
 }
 
-export function SettingsDialog({ sync, calendars, tasks, save, onAccumulate, notify, onClose }: Props) {
+export function SettingsDialog({ sync, calendars, tasks, save, onAccumulate, onClose }: Props) {
   const [theme, setTheme] = useState(themeChoice)
   const [status, setStatus] = useState('')
   const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [imported, setImported] = useState('')
 
   const update = async () => {
     setBusy(true)
@@ -46,16 +46,18 @@ export function SettingsDialog({ sync, calendars, tasks, save, onAccumulate, not
   const importFile = async (file: File) => {
     try {
       const { changed } = mergeTasks(tasks, parse(await file.text()))
-      if (changed.length > 0 && !(await save(changed))) return
+      if (changed.length > 0 && !(await save(changed))) {
+        setImported('Não foi possível guardar. Tenta outra vez.')
+        return
+      }
       const count = changed.filter((task) => task.id !== SHARED_SETTINGS).length
-      notify(
+      setImported(
         count === 0 ? 'A cópia não tinha nada de novo'
           : count === 1 ? '1 tarefa importada' : `${count} tarefas importadas`,
       )
     } catch (error) {
-      notify((error as Error).message)
+      setImported((error as Error).message)
     }
-    onClose()
   }
 
   return (
@@ -113,9 +115,14 @@ export function SettingsDialog({ sync, calendars, tasks, save, onAccumulate, not
           <label className="secondary">
             Importar cópia
             <input type="file" accept=".json,application/json"
-              onChange={(e) => e.target.files?.[0] && void importFile(e.target.files[0])} />
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                // Para se poder escolher o mesmo ficheiro outra vez.
+                if (file) void importFile(file).finally(() => { e.target.value = '' })
+              }} />
           </label>
         </div>
+        <p role="status">{imported}</p>
         <p className="hint">
           O ficheiro não está encriptado: quem o abrir consegue ler as tarefas. Importar junta as tarefas da cópia às
           que já cá estão, sem apagar nada.

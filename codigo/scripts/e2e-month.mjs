@@ -107,7 +107,8 @@ async function open(colorScheme, size = 'fechado') {
   const tab = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true })
   await tab('Definições').click()
   await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
-  await page.locator('dialog').waitFor({ state: 'detached' })
+  await page.getByText(/tarefas? importadas?$/).waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
   return { context, page, tab, fold }
 }
 

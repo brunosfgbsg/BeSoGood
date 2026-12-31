@@ -71,11 +71,13 @@ try {
   await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor()
   await shot('4-por-planear')
 
-  // Apagar e anular
+  // Apagar pede confirmação
   await page.locator('.list-page .body', { hasText: 'Renovar' }).tap()
   await page.getByRole('button', { name: 'Apagar' }).tap()
-  await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor({ state: 'detached' })
-  await page.getByRole('button', { name: 'Anular' }).tap()
+  await page.getByText('Apagar esta tarefa?').waitFor()
+  await shot('4-apagar')
+  await page.getByRole('button', { name: 'Cancelar' }).tap()
+  await page.getByRole('button', { name: 'Fechar' }).tap()
   await page.locator('.list-page .task', { hasText: 'Renovar' }).waitFor()
 
   // Exportar, apagar os dados do dispositivo e importar
@@ -104,6 +106,7 @@ try {
   await page.getByRole('button', { name: 'Definições' }).tap()
   await page.locator('input[type=file]').setInputFiles(file)
   await page.getByText('4 tarefas importadas').waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).tap()
 
   // No dia seguinte ao fim do trabalho, o que falta aparece em «Atrasadas»
   await page.clock.setFixedTime(new Date('2027-01-04T10:00:00Z'))
@@ -111,7 +114,7 @@ try {
   await page.locator('.day .late-list .task').nth(1).waitFor()
   assert.equal(await page.locator('.day .late-list .task').count(), 2)
   await shot('6-atrasadas')
-  await page.getByRole('button', { name: 'Para hoje' }).first().tap()
+  await page.locator('.late-list .task', { hasText: 'Rever' }).getByRole('button', { name: 'Para hoje' }).tap()
   await page.locator('.half .task').first().waitFor()
   assert.equal(await page.locator('.day .late-list .task').count(), 1)
 

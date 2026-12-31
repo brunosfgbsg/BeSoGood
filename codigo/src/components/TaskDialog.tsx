@@ -22,7 +22,7 @@ interface Props {
   onClose: () => void
   /** `done` só vem quando se conclui ou reabre a tarefa. */
   onSave: (draft: Draft, scope: Scope, done?: boolean) => Promise<void>
-  /** Guarda o que ficou escrito ao tocar fora da janela, com a possibilidade de anular. */
+  /** Guarda o que ficou escrito ao tocar fora da janela. */
   onLeave: (draft: Draft, scope: Scope) => Promise<void>
   onDelete: (task: Task, scope: Scope) => void
   onDuplicate: (draft: Draft) => void
@@ -93,7 +93,7 @@ export function TaskDialog({
   }
   const [priority, setPriority] = useState<Priority>(from?.priority ?? 0)
   const [repeat, setRepeat] = useState<Repeat | null>(task?.rule ?? null)
-  /** À espera de saber se é só desta vez ou também das seguintes. */
+  /** À espera de saber se é só desta vez ou também das seguintes ou, a apagar, da confirmação. */
   const [asking, setAsking] = useState<'save' | 'delete' | null>(null)
   const [saving, setSaving] = useState(false)
   const end = endOf({ start, halves })
@@ -104,6 +104,8 @@ export function TaskDialog({
   const draft = fields({ title: title.trim(), notes: notes.trim(), ...limit, start, halves, priority, repeat })
   const before = task && fields({ ...task, repeat: task.rule })
   const repeats = !!task?.rule
+  // As já concluídas de uma série apagam-se uma a uma.
+  const choices = repeats && (asking === 'save' || !task.done)
   // Mudar a própria repetição só faz sentido daqui para a frente.
   const ruleChanged = repeats && !same(before!.repeat, draft.repeat) && !!draft.start
 
@@ -230,13 +232,14 @@ export function TaskDialog({
 
         {asking ? (
           <div className="ask" role="group" aria-label={asking === 'save' ? 'Guardar' : 'Apagar'}>
-            <p>{asking === 'save' ? 'Guardar as alterações:' : 'Apagar:'}</p>
+            <p>{asking === 'save' ? 'Guardar as alterações:' : choices ? 'Apagar:' : 'Apagar esta tarefa?'}</p>
             <div className="line actions">
-              {(['one', 'following'] as const).map((scope) => (
+              {!choices && <button type="button" className="secondary" onClick={() => setAsking(null)}>Cancelar</button>}
+              {(choices ? ['one', 'following'] as const : ['one'] as const).map((scope) => (
                 <button key={scope} type="button" className={asking === 'delete' ? 'danger' : scope === 'one' ? 'primary' : 'secondary'}
                   disabled={saving}
                   onClick={() => (asking === 'delete' ? onDelete(task!, scope) : void save(undefined, scope))}>
-                  {scope === 'one' ? 'Só desta vez' : 'Esta e as seguintes'}
+                  {!choices ? 'Apagar' : scope === 'one' ? 'Só desta vez' : 'Esta e as seguintes'}
                 </button>
               ))}
             </div>
@@ -246,7 +249,7 @@ export function TaskDialog({
             {task && (
               <>
                 <button type="button" className="danger" aria-label="Apagar"
-                  onClick={() => (repeats && !task.done ? setAsking('delete') : onDelete(task, 'one'))}><Trash /></button>
+                  onClick={() => setAsking('delete')}><Trash /></button>
                 <button type="button" className="quiet-icon" aria-label="Duplicar" disabled={!draft.title}
                   onClick={() => onDuplicate({ ...draft, repeat: null })}><Copy /></button>
                 <button type="button" className="complete" disabled={!draft.title || saving || refused} onClick={() => void save(!task.done)}>

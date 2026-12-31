@@ -57,6 +57,7 @@ try {
     await tab('Definições').click()
     await page.locator('input[type=file]').setInputFiles({ name: 'c.json', mimeType: 'application/json', buffer: Buffer.from(backup) })
     await page.getByText('5 tarefas importadas').waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
 
     // Cores na semana e nas listas
     await tab('Semana').click()
@@ -79,14 +80,14 @@ try {
 
     // Concluir com o visto: sai da lista, vai para as concluídas e fica na agenda
     await page.locator('.list-page').getByRole('checkbox', { name: 'Feita: Orçamento da obra' }).click()
-    await page.getByText('Tarefa concluída').waitFor()
+    await page.locator('.list-page .task', { hasText: 'Orçamento da obra' }).waitFor({ state: 'detached' })
     assert.equal(await page.locator('.list-page .task').count(), 3)
     await page.getByRole('button', { name: /^Concluídas/ }).click()
     assert.equal(await page.locator('.list-page .task').count(), 2)
     await shot('concluidas')
     await tab('Dia').click()
     assert.equal(await status('.day .task', 'Orçamento da obra'), 'done')
-    await page.getByRole('button', { name: 'Anular' }).click()
+    await page.locator('.day').getByRole('checkbox', { name: 'Feita: Orçamento da obra' }).click()
     await page.locator('.day .task[data-status=now]').first().waitFor()
 
     // Com a janela aberta, o que está por trás não desliza
@@ -113,20 +114,21 @@ try {
     await page.getByRole('button', { name: 'Fechar' }).click()
     await page.setViewportSize({ width: 466, height: 678 })
 
-    // Tocar fora: sem mudanças fecha; com mudanças guarda, e pode-se anular
+    // Tocar fora: sem mudanças fecha; com mudanças guarda
     const outside = async () => {
       await page.touchscreen.tap(430, 300)
       await page.locator('dialog').waitFor({ state: 'detached' })
     }
-    const notice = (text) => page.locator('.toast', { hasText: text })
     await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
     await outside()
-    assert.equal(await notice('Alterações guardadas').count(), 0)
     await page.locator('.day .body', { hasText: 'Orçamento' }).first().click()
     await page.getByLabel('O que há para fazer').fill('Outro nome')
     await outside()
     await page.locator('.day .body', { hasText: 'Outro nome' }).first().waitFor()
-    await notice('Alterações guardadas').getByRole('button', { name: 'Anular' }).click()
+    await page.locator('.day .body', { hasText: 'Outro nome' }).first().click()
+    await page.getByLabel('O que há para fazer').fill('Orçamento da obra')
+    await outside()
+    assert.equal(await page.locator('.toast').count(), 0)
     await page.locator('.day .body', { hasText: 'Orçamento da obra' }).first().waitFor()
     await page.locator('.half .add').first().click()
     await outside()
@@ -138,7 +140,9 @@ try {
     await page.getByLabel('O que há para fazer').fill('Criada ao tocar fora')
     await outside()
     await page.locator('.day .body', { hasText: 'Criada ao tocar fora' }).waitFor()
-    await notice('Tarefa criada').getByRole('button', { name: 'Anular' }).click()
+    await page.locator('.day .body', { hasText: 'Criada ao tocar fora' }).click()
+    await page.getByRole('button', { name: 'Apagar' }).click()
+    await page.getByRole('group', { name: 'Apagar' }).getByRole('button', { name: 'Apagar' }).click()
     await page.locator('.day .body', { hasText: 'Criada ao tocar fora' }).waitFor({ state: 'detached' })
 
     // Prioridade e duplicar
@@ -156,6 +160,7 @@ try {
     await shot('dia-prioridade')
     await page.locator('.day .body', { hasText: 'Cópia da obra' }).first().click()
     await page.getByRole('button', { name: 'Apagar' }).click()
+    await page.getByRole('group', { name: 'Apagar' }).getByRole('button', { name: 'Apagar' }).click()
 
     // Acumular para o presente: ligar, abrir sem mudar, concluir, desligar
     const accumulate = async () => {
@@ -242,7 +247,6 @@ try {
     await page.getByLabel('O que há para fazer').fill('Comprar tinta')
     await shot('nova-sem-bloco')
     await page.getByRole('button', { name: 'Guardar' }).click()
-    await page.getByText('Guardada sem bloco, na lista «Em aberto»').waitFor()
     const paint = page.locator('.list-page .body', { hasText: 'Comprar tinta' })
     const lift = async (to, name) => {
       const box = await paint.boundingBox()
@@ -260,10 +264,10 @@ try {
     await lift(null)
     await paint.waitFor()
     await lift('.week-page [data-drop="2027-01-01-1"]', 'levar')
-    await page.getByText('Passou para sexta-feira, 1 de janeiro, tarde').waitFor()
     await page.locator('.week-page [data-drop="2027-01-01-1"] .block', { hasText: 'Comprar tinta' }).waitFor()
     await page.locator('.week-page [data-drop="2027-01-01-1"] .block', { hasText: 'Comprar tinta' }).click()
     await page.getByRole('button', { name: 'Apagar' }).click()
+    await page.getByRole('group', { name: 'Apagar' }).getByRole('button', { name: 'Apagar' }).click()
     await tab('Dia').click()
 
     // Concluir e apagar na janela, sem deslizar
@@ -282,7 +286,8 @@ try {
     assert.equal(await status('.day .task', 'Orçamento final'), 'now')
     await page.locator('.day .body', { hasText: 'Orçamento final' }).first().click()
     await page.getByRole('button', { name: 'Apagar' }).click()
-    await page.getByText('Tarefa apagada').waitFor()
+    await page.getByRole('group', { name: 'Apagar' }).getByRole('button', { name: 'Apagar' }).click()
+    await page.locator('.task', { hasText: 'Orçamento final' }).first().waitFor({ state: 'detached' })
     assert.equal(await page.locator('.task', { hasText: 'Orçamento final' }).count(), 0)
     await page.reload()
     assert.equal(await page.locator('.task', { hasText: 'Orçamento final' }).count(), 0)
@@ -311,9 +316,8 @@ try {
   assert.deepEqual(await tray.locator('.title').allTextContents(), ['Rever o relatório anual', 'Orçamento da obra', 'Visita à obra'])
   if (shots) await page.screenshot({ path: `${shots}/t-mac-semana.png` })
   await drag(tray.filter({ hasText: 'Rever' }), page.locator('.week-page [data-drop="2027-01-07-0"]'))
-  await page.getByText('Passou para quinta-feira, 7 de janeiro, manhã').waitFor()
-  assert.equal(await tray.count(), 2)
   await page.locator('.week-page .block[data-status=next]', { hasText: 'Rever' }).waitFor()
+  assert.equal(await tray.count(), 2)
   await page.getByRole('button', { name: 'Semana anterior' }).click()
   assert.equal(await page.locator('.week-page .grid .block', { hasText: 'Rever' }).count(), 0, 'já não está no bloco antigo')
   // Largar de volta na lista não tira o bloco a quem já lá estava
