@@ -172,7 +172,7 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${size}: sai do ecrã`)
       // As metades e os nomes ao lado continuam alinhados
       const tops = await page.evaluate(() => [...document.querySelectorAll('.cell[data-half="1"]')].map((e) => Math.round(e.getBoundingClientRect().top)))
-      if (size === 'alto') assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, 'ao alto: scroll sem necessidade')
+      assert.equal(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), 0, `${size}: scroll sem necessidade`)
       // Cada bloco enche a linha do seu dia
       assert.ok(await page.evaluate(() => [...document.querySelectorAll('.wday')].every((d) => d.getBoundingClientRect().bottom - d.querySelector('.cell[data-half="1"]').getBoundingClientRect().bottom < 3)), `${size}: sobra espaço por baixo dos blocos`)
       if (size === 'aberto') assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `tardes desalinhadas: ${tops}`)
