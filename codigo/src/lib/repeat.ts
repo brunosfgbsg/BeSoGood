@@ -97,7 +97,7 @@ export function expand(
   }
   // A acumular, uma falhada só avança se não houver já outra da mesma série no bloco para onde ia.
   const current = key(currentSlot(now, hour))
-  const hasStarted = (slot: Slot) => (accumulate ? key(slot) <= current : isStarted(slot, now, hour))
+  const hasStarted = (slot: Slot) => isStarted(slot, now, hour) || (accumulate && key(slot) <= current)
 
   for (const master of series) {
     const rule = master.repeat!

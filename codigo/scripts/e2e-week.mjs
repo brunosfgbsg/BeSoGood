@@ -103,7 +103,29 @@ try {
 
   await open({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true }, 'ipad-ao-alto')
   const { defaultBrowserType: _, ...iphone } = devices['iPhone 13']
-  await open(iphone, 'iphone')
+  const phone = await open(iphone, 'iphone')
+  // Em todos os ecrãs, os dias em colunas; o botão troca-os para linhas, e a escolha fica
+  const layout = (page) => page.evaluate(() => {
+    const box = (e) => e.getBoundingClientRect()
+    const [first, second] = [...document.querySelectorAll('.wday')].map(box)
+    const labels = [...document.querySelectorAll('.hours span')].map(box)
+    const [morning, afternoon] = [...document.querySelector('.wday').querySelectorAll('.cell')].map(box)
+    const inside = (a, b, from, to) => (a[from] + a[to]) / 2 > b[from] && (a[from] + a[to]) / 2 < b[to]
+    const columns = second.left > first.left && Math.abs(second.top - first.top) < 1
+    const [from, to] = columns ? ['top', 'bottom'] : ['left', 'right']
+    return { columns, aligned: inside(labels[0], morning, from, to) && inside(labels[1], afternoon, from, to) }
+  })
+  for (const [name, p] of [['mac', (await open({ viewport: { width: 1440, height: 900 } }, 'mac-2')).page], ['iphone', phone.page]]) {
+    assert.deepEqual(await layout(p), { columns: true, aligned: true }, name)
+    await p.getByRole('button', { name: 'Pôr os dias em linhas' }).click()
+    assert.deepEqual(await layout(p), { columns: false, aligned: true }, name)
+    if (shots) await p.screenshot({ path: `${shots}/w-${name}-linhas.png` })
+    await p.reload()
+    await p.locator('.wday').first().waitFor()
+    assert.equal((await layout(p)).columns, false, `${name}: a escolha não ficou`)
+    await p.getByRole('button', { name: 'Pôr os dias em colunas' }).click()
+    assert.equal((await layout(p)).columns, true)
+  }
   assert.deepEqual(errors, [])
   console.log('Semana certa')
 } finally {

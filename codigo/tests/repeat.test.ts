@@ -44,7 +44,10 @@ test('a acumular, nunca se juntam duas da mesma série no bloco atual', () => {
   const daily = [series('day', '2026-12-01')]
   expect(at(daily, '2027-01-06', 10)).toEqual([])
   expect(at(daily, '2027-01-06', 15)).toEqual(['2027-01-06'])
-  expect(at(daily, '2027-01-06', 20)).toEqual([])
+  // À noite continua na tarde; às 09:00 já lá está a do dia seguinte
+  expect(at(daily, '2027-01-06', 20)).toEqual(['2027-01-06'])
+  expect(at(daily, '2027-01-07', 8)).toEqual(['2027-01-06'])
+  expect(at(daily, '2027-01-07', 9)).toEqual([])
   expect(at([series('week', '2026-12-21')], '2027-01-06', 10)).toEqual(['2027-01-06'])
 })
 

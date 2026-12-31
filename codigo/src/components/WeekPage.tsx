@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { eventsBetween, inHalf, piecesOn } from '../lib/calendar'
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
@@ -9,7 +10,7 @@ import type { Calendars } from '../lib/useCalendars'
 import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Events, type OpenEvent } from './Events'
-import { Check, Clock, Next, Plus, Previous } from './icons'
+import { Check, Clock, Flip, Next, Plus, Previous } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
 import type { ListChoice } from './ListTabs'
@@ -29,11 +30,33 @@ interface Props extends TopBarProps {
 
 const HALVES: Half[] = [0, 1]
 
+const LAYOUT = 'besogood-semana'
+
+/** Os dias em colunas ou, se se trocou, em linhas. Fica guardado em cada dispositivo. */
+function useColumns(): [boolean, () => void] {
+  const [columns, setColumns] = useState(() => {
+    try {
+      return localStorage.getItem(LAYOUT) !== 'linhas'
+    } catch {
+      return true
+    }
+  })
+  return [columns, () => {
+    setColumns(!columns)
+    try {
+      localStorage.setItem(LAYOUT, columns ? 'linhas' : 'colunas')
+    } catch {
+      // Sem armazenamento, a escolha dura até fechar a app.
+    }
+  }]
+}
+
 export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, calendars, onEvent, ...bar }: Props) {
   const { day, onDay, onView } = bar
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
 
+  const [columns, flip] = useColumns()
   const { drag, handle, isDragging } = dragging
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction * 7)))
 
@@ -83,6 +106,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
             : <button onClick={() => onDay(now)}>Voltar a esta semana</button>}
         </h1>
         <div className="arrows">
+          <button className="icon flip" aria-label={columns ? 'Pôr os dias em linhas' : 'Pôr os dias em colunas'} onClick={flip}><Flip /></button>
           <PickDay day={day} onDay={onDay} />
           <button className="icon" aria-label="Semana anterior" onClick={() => onDay(addDays(day, -7))}><Previous /></button>
           <button className="icon" aria-label="Semana seguinte" onClick={() => onDay(addDays(day, 7))}><Next /></button>
@@ -92,7 +116,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
       <CalendarNote calendars={calendars} from={monday} to={sunday} period="desta semana" />
 
       <div className="week-area" data-dragging={!!drag || undefined}>
-        <div className="grid" data-events={!!events || undefined}
+        <div className="grid" data-cols={columns || undefined} data-events={!!events || undefined}
           style={events ? { '--all': `${allDay * 1.2 + .6}rem` } as React.CSSProperties : undefined}>
           <div className="hours">
             {calendars.available && (

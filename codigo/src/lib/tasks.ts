@@ -122,7 +122,7 @@ export function statusOf(task: PlacedTask, day: Day, hour: number): Status {
   const end = endOf(task)
   if (!task.start || !end) return 'unplanned'
   const passed = (slot: Slot, hours: readonly [number, number]) => hasPassed(slot, hours, day, hour)
-  if (task.carriedFrom) return 'now'
+  if (task.carriedFrom || task.waiting) return 'now'
   if (!task.deadline && passed(end, ENDS)) return 'late'
   return passed(task.start, STARTS) ? 'now' : 'next'
 }
@@ -149,7 +149,7 @@ export function entriesAt(tasks: Task[], slot: Slot): Entry[] {
 
 export const overdue = (tasks: PlacedTask[], now: Day) => tasks.filter((t) => !t.agendaOnly && isOverdue(t, now)).sort(byUrgency)
 
-const slotKey = ({ start }: Task) => (start ? `${start.day}${start.half}` : '9999')
+const slotKey = ({ start }: Pick<Task, 'start'>) => (start ? `${start.day}${start.half}` : '9999')
 
 /** Primeiro a data limite mais próxima; na mesma data, a prioridade mais alta. As sem data limite vão para o fim. */
 const byDeadline = (a: Task, b: Task) =>
@@ -159,7 +159,7 @@ const byDeadline = (a: Task, b: Task) =>
 /** O bloco planeado ou a data limite já passaram. A acumular, conta o bloco de onde a tarefa veio. */
 export function isMissed(task: PlacedTask, day: Day, hour: number): boolean {
   if (task.done || task.deleted) return false
-  const end = endOf(task)
+  const end = !task.waiting && endOf(task)
   return !!task.carriedFrom || (!!task.deadline && task.deadline < day) || (!!end && hasPassed(end, ENDS, day, hour))
 }
 
@@ -186,30 +186,37 @@ export const completed = (tasks: Task[]) =>
 export type PlacedTask = Task & {
   /** De onde veio, se avançou para o presente. */
   carriedFrom?: Slot
+  /** A acumular, o bloco já acabou mas o seguinte ainda não começou: continua no mesmo sítio e a tempo. */
+  waiting?: boolean
   /** A regra da série, numa repetição. */
   rule?: Repeat
   /** Só se vê no seu dia, e não nas listas do que há para fazer. */
   agendaOnly?: boolean
 }
 
-/** O bloco em que estamos ou, fora de horas e ao fim de semana, o próximo. */
+/**
+ * O bloco útil em que se acumula. A manhã passa à tarde às 13:00; a tarde só passa à manhã do dia útil
+ * seguinte às 09:00, porque quem trabalha à noite ou ao fim de semana ainda a pode acabar.
+ */
 export function currentSlot(day: Day, hour: number): Slot {
-  let slot: Slot = hour < ENDS[0] ? { day, half: 0 } : { day, half: 1 }
-  if (hour >= ENDS[1]) slot = { day: addDays(day, 1), half: 0 }
-  while (isWeekend(slot.day)) slot = { day: addDays(slot.day, 1), half: 0 }
-  return slot
+  if (!isWeekend(day) && hour >= STARTS[0]) return { day, half: hour < ENDS[0] ? 0 : 1 }
+  let before = addDays(day, -1)
+  while (isWeekend(before)) before = addDays(before, -1)
+  return { day: before, half: 1 }
 }
 
 /**
  * Onde se mostra uma tarefa. As concluídas ficam no meio dia em que foram concluídas. A acumular para
- * o presente, o que ficou por fazer num bloco que já acabou passa para o atual.
+ * o presente, o que ficou por fazer num bloco que já acabou passa para o atual, quando este começa.
  * É só uma forma de ver: o bloco escolhido continua gravado em `start`.
  */
 export function place(task: PlacedTask, day: Day, hour: number, accumulate: boolean): PlacedTask {
   if (task.deleted) return task
   if (task.done) return task.doneIn ? { ...task, start: task.doneIn } : task
   if (!accumulate || !task.start || task.agendaOnly || !hasPassed(endOf(task)!, ENDS, day, hour)) return task
-  return { ...task, start: currentSlot(day, hour), carriedFrom: task.start }
+  const current = currentSlot(day, hour)
+  if (slotKey({ start: current }) <= slotKey({ start: endOf(task) })) return { ...task, waiting: true }
+  return { ...task, start: current, carriedFrom: task.start }
 }
 
 /** O meio dia em que se está a trabalhar ou, fora de horas, o último que acabou. */

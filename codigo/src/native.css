@@ -336,5 +336,3 @@ dialog.compact { padding: .7rem .9rem .95rem; }
   :root:not([data-side]) :is(.day, .week-page) .switch { order: 1; margin: 0; }
   :root:not([data-side]) .list-page .lists button { padding-inline: 0; font-size: .75rem; }
 }
-/* iPhone Duo aberto ao baixo: a semana e a gaveta das tarefas cabem no ecrã. */
-@media (min-width: 760px) { [data-side] .grid { --half: clamp(7rem, 19dvh, 15rem); } }

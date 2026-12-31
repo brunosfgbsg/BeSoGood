@@ -1,0 +1,134 @@
+/*
+ * Semana com os dias em colunas, a manhã em cima e a tarde em baixo. É assim em todos os ecrãs, a não ser que
+ * se troque no botão ao lado das setas: nesse caso vale só o que está em styles.css e calendar.css.
+ */
+.grid[data-cols] {
+  --label: 4.6rem; --half: clamp(8.5rem, 24dvh, 15rem);
+  display: grid; grid-template-columns: var(--label) repeat(7, minmax(0, 1fr));
+  .hours { grid-template: 2.9rem minmax(var(--half), 1fr) minmax(var(--half), 1fr) / 1fr; border: 0; }
+  .hours span { align-self: start; width: 100%; padding-top: .5rem; padding-bottom: 0; border-top: 1px solid var(--rule); }
+  .hours span:nth-of-type(1) { grid-area: 2 / 1; }
+  .hours span:nth-of-type(2) { grid-area: 3 / 1; }
+  .hours small { display: block; }
+  /* As metades têm todas a mesma altura, mesmo quando um dia tem mais tarefas. */
+  .wday { grid-template: 2.9rem minmax(var(--half), 1fr) minmax(var(--half), 1fr) / minmax(0, 1fr); min-height: 0; border-bottom: 0; border-left: 1px solid var(--rule); }
+  .wday .wday-name { grid-row: 1; display: flex; justify-content: center; align-items: center; gap: .4rem; }
+  .cell { border-left: 0; border-top: 1px solid var(--rule); }
+  .block .title { -webkit-line-clamp: 5; }
+  .block[data-position='whole'] { inset: 3px 3px calc(-100% + 2px); }
+  .block[data-before] { margin-left: -3px; }
+  .block[data-after] { margin-right: -3px; }
+
+  .all-day, .all-day:empty { display: block; grid-column: 1; padding: 4px; border-left: 0; border-top: 1px solid var(--rule); }
+  .all-label { display: block; grid-area: 2 / 1; align-self: stretch; border-top: 1px solid var(--rule); padding: .35rem 0 0 .8rem; font-size: .75rem; font-style: normal; color: var(--soft); }
+  .cell .events { gap: 3px; }
+  .cell .event { display: grid; grid-template-columns: auto 1fr; gap: 0 .3rem; height: auto; }
+  .cell .event-title { grid-column: 1 / 3; }
+}
+.grid[data-cols][data-events] {
+  .hours, .wday { grid-template-rows: 2.9rem var(--all, 1.8rem) minmax(var(--half), 1fr) minmax(var(--half), 1fr); }
+  .hours span:nth-of-type(1) { grid-area: 3 / 1; }
+  .hours span:nth-of-type(2) { grid-area: 4 / 1; }
+}
+@media (min-width: 760px) {
+  [data-side] .grid[data-cols] { --half: clamp(7rem, 19dvh, 15rem); }
+  [data-cols] .cal-toggle { width: 2.9rem; height: 2.1rem; justify-self: start; margin-left: .7rem; }
+  [data-cols] .cal-toggle::after { width: 4.4rem; }
+}
+@media (min-width: 1200px) {
+  .grid[data-cols] .cell .event { display: flex; }
+}
+
+/* No telemóvel as colunas são estreitas: os nomes das metades ficam ao alto e os textos partem-se em várias linhas. */
+.week-title .flip + .pick-day + .icon::before { display: block; }
+@media (max-width: 759px) {
+  .grid[data-cols] {
+    --label: 1.9rem; --half: 11rem; --text: .8125rem;
+    grid-template-rows: 3.1rem 1fr 1fr;
+    .hours, .wday { grid-row: 1 / -1; grid-template-rows: subgrid; }
+    .wday .wday-name { display: grid; align-content: center; gap: .1rem; }
+    .hours { align-items: stretch; }
+    .hours span { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0; writing-mode: vertical-rl; }
+    .hours small { display: inline; }
+    .all-label { visibility: hidden; padding: 0; width: 0; height: 0; }
+    .cal-toggle { align-self: center; width: calc(var(--label) - 4px); height: 1.8rem; }
+    .cal-toggle::after { width: 2.75rem; }
+    .cell { min-height: var(--half); padding: 2px; }
+    .all-day, .all-day:empty { padding: 3px 2px; }
+    .block { flex-shrink: 0; min-height: 1.6rem; padding: .25rem .4rem; border-radius: .55rem; font-size: var(--text); line-height: 1.18; }
+    .block[data-priority]:not([data-status='done']) { padding-left: .85rem; }
+    .block .title { -webkit-line-clamp: 6; overflow-wrap: break-word; }
+    .cell:has(.block ~ .block) .block .title { -webkit-line-clamp: 3; }
+    .cell:has(.event:nth-child(3)) .block .meta { display: none; }
+    .block .title svg { width: .85rem; height: .85rem; margin-right: .15rem; }
+    .priority { margin-right: .2rem; letter-spacing: 0; }
+    .block[data-position='whole'] { inset: 2px 2px calc(-100% + 1px); }
+    .block[data-before] { margin-left: -2px; }
+    .block[data-after] { margin-right: -2px; }
+    .event, .cell .event { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .2rem; height: auto; padding: 1px; white-space: normal; font-size: var(--text); line-height: 1.18; }
+    .event-title { grid-column: 1 / 3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+    .cal-mark { width: .85rem; height: .85rem; font-size: .6rem; border-radius: .24rem; }
+  }
+  .grid[data-cols][data-events] { grid-template-rows: 3.1rem auto 1fr 1fr; }
+  .grid[data-cols][data-events] :is(.hours, .wday) { grid-template-rows: subgrid; }
+  [data-side] .grid[data-cols] { flex: 1; --half: 10rem; }
+}
+/* iPhone normal e iPhone Duo fechado: menos de 50 pontos para cada dia. */
+@media (max-width: 599px) {
+  .week-page .week-title h1 { font-size: 1.05rem; white-space: nowrap; }
+  .week-page .arrows .icon { width: 2.25rem; }
+  .grid[data-cols] {
+    --label: 1.6rem; --half: 13rem; --text: .6875rem;
+    .hours span { font-size: .875rem; }
+    .block { padding: .2rem; }
+    .block[data-priority]:not([data-status='done']) { --bar: 3px; padding: .2rem 0 .2rem 8px; letter-spacing: -.02em; }
+    .block[data-priority]::before { left: 3px; }
+    .block .title { -webkit-line-clamp: 7; }
+    .block .meta { display: none; }
+    .priority { display: block; line-height: 1; }
+    .event, .cell .event { gap: 0 .1rem; font-size: .65rem; }
+    .event-time { font-size: .58rem; letter-spacing: -.04em; }
+    .cal-mark { width: .65rem; height: .65rem; font-size: .5rem; border-radius: .2rem; }
+    .cell:has(.event:nth-child(3)) :is(.event-title, .block .title) { -webkit-line-clamp: 2; }
+    .cell:has(.event:nth-child(3)) .block .title { -webkit-line-clamp: 4; }
+  }
+}
+
+/* iPhone Duo aberto na horizontal: a semana cabe sempre no ecrã. As metades repartem a altura que houver, os dias
+   mais cheios passam a uma linha por tarefa e por compromisso e, no limite, é só esse meio dia que desliza. */
+@media (min-width: 760px) and (min-height: 560px) {
+  [data-side] .cover[data-view='week']:has(.grid[data-cols]) { height: 100dvh; }
+  [data-side][data-app] .cover[data-view='week']:has(.grid[data-cols]) { height: 100lvh; }
+  [data-side] .cover[data-view='week']:has(.grid[data-cols]) .book { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  [data-side] .cover[data-view='week']:has(.grid[data-cols]) .week-page { display: flex; flex-direction: column; min-height: 0; padding-bottom: var(--bottom); }
+  [data-side] .week-area:has(.grid[data-cols]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  [data-side] .grid[data-cols] { --half: 0px; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+  /* Trocada, com os dias em linhas baixas, também só desliza se houver tarefas que o justifiquem. */
+  [data-side] .cover[data-view='week']:has(.grid:not([data-cols])) .week-page { padding-bottom: var(--bottom); }
+  [data-side] .grid:not([data-cols]) {
+    .hours, .wday { grid-template-columns: 5.2rem 1fr 1fr; }
+    .hours span { padding-block: .2rem; }
+    .wday { min-height: 2.5rem; }
+    .wday-name { display: flex; align-items: center; justify-content: center; gap: .3rem; }
+    .block { padding-block: .15rem; }
+    .block .title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+    .block .meta { display: none; }
+  }
+  [data-side] .week-page .tray { flex: none; margin-top: .7rem; }
+  [data-side] .week-page .cards { max-height: 5.2rem; }
+  [data-side] [data-cols] .cell { min-height: 0; }
+  /* O bloco do dia inteiro sai da sua metade de propósito. */
+  [data-side] [data-cols] .cell:not(:has([data-position='whole'])) { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  [data-side] [data-cols] .cell > * { flex-shrink: 0; }
+  [data-side] [data-cols] .cell .block .title { -webkit-line-clamp: 2; }
+  [data-side] [data-cols] .cell:has(.block ~ .block) .meta { flex-wrap: nowrap; white-space: nowrap; }
+  [data-side] [data-cols] .cell:has(.block ~ .block) .meta span:not(.repeat) { overflow: hidden; text-overflow: ellipsis; }
+  [data-side] [data-cols] .cell:is(:has(.event:nth-child(3)), :has(.events):has(.block ~ .block), :has(.block ~ .block ~ .block)) {
+    gap: 2px;
+    .event { display: flex; }
+    .event-title { flex: 1; }
+    .block { min-height: 1.45rem; padding-block: .15rem; }
+    .block .title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+    .block .meta { display: none; }
+  }
+}

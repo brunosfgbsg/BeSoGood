@@ -203,7 +203,7 @@ try {
 
     // Criar sem bloco no telemóvel, e levar da lista para a semana com o dedo
     await tab('Tarefas').click()
-    await page.getByRole('button', { name: 'Nova tarefa sem bloco' }).filter({ visible: true }).click()
+    await page.getByRole('button', { name: 'Nova Tarefa' }).filter({ visible: true }).click()
     await page.getByLabel('O que há para fazer').fill('Comprar tinta')
     await shot('nova-sem-bloco')
     await page.getByRole('button', { name: 'Guardar' }).click()

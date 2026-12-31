@@ -120,7 +120,7 @@ export function TaskDialog({
   }
 
   return (
-    <Dialog compact calm={!!from} title={task ? 'Editar tarefa' : 'Nova tarefa'} onClose={onClose} onOutside={() => void leave()}>
+    <Dialog compact calm={!!from} title={task ? 'Editar tarefa' : 'Nova Tarefa'} onClose={onClose} onOutside={() => void leave()}>
       <form onSubmit={(e) => {
         e.preventDefault()
         void save()

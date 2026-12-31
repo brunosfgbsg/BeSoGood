@@ -24,7 +24,7 @@ export function TasksPage({ choice, now, onAdd, dragging: { drag, handle }, sync
         <Tools sync={sync} onSettings={onSettings} onSearch={onSearch} refresh={refresh} />
       </div>
       <ListTabs {...choice} names={['missed', 'planned', 'done']} />
-      {list !== 'done' && <button className="add" onClick={onAdd}><Plus /> Nova tarefa sem bloco</button>}
+      {list !== 'done' && <button className="add" onClick={onAdd}><Plus /> Nova Tarefa</button>}
       {lists[list].length === 0 && <p className="empty">{EMPTY[list]}</p>}
       <ul>
         {lists[list].map((task) => (

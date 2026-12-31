@@ -9,6 +9,7 @@ import { startTheme } from './lib/theme'
 import './styles.css'
 import './native.css'
 import './calendar.css'
+import './week.css'
 import './search.css'
 import './month.css'
 

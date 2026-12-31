@@ -84,7 +84,7 @@ export function SettingsDialog({ sync, calendars, tasks, save, notify, onClose }
             onChange={(e) => void save([setAccumulate(tasks, e.target.checked)])} />
         </label>
         <p className="hint">
-          O que não foi concluído avança sozinho para o bloco atual. O bloco original fica guardado, e as tarefas voltam
+          O que não foi concluído avança sozinho: da manhã para a tarde às 13:00, e da tarde para o dia útil seguinte às 09:00. O bloco original fica guardado, e as tarefas voltam
           a ele se desligares.{sync.repo && ' Vale para todos os teus dispositivos.'}
         </p>
       </section>

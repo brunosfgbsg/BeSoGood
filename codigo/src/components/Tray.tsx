@@ -49,7 +49,7 @@ export function Tray({ choice, now, drag, handle, status, onOpen, onAdd }: Props
     <section className="tray" aria-label="Tarefas por concluir" data-drop={UNPLANNED} data-over={drag?.over === UNPLANNED || undefined}>
       <div className="tray-head">
         <ListTabs {...choice} list={list} names={['missed', 'planned']} />
-        <button className="add" onClick={onAdd}><Plus /> Nova tarefa sem bloco</button>
+        <button className="add" onClick={onAdd}><Plus /> Nova Tarefa</button>
       </div>
       <div className="cards">
         {tasks.map((task) => (

@@ -193,7 +193,7 @@ try {
     await page.getByRole('dialog', { name: 'Editar tarefa' }).waitFor()
     await page.getByRole('button', { name: 'Fechar' }).click()
     await day('2027-01-07').locator('.month-open').click({ position: { x: 8, y: 8 } })
-    await page.getByRole('button', { name: 'Nova tarefa', exact: true }).click()
+    await page.getByRole('button', { name: 'Nova Tarefa', exact: true }).click()
     assert.equal(await page.getByLabel('Dia em que a faço').inputValue(), '2027-01-07')
     await page.getByRole('button', { name: 'Fechar' }).click()
     // Com rato, a linha abre logo o que lá está

@@ -194,7 +194,7 @@ function DaySheet({ day, now, items, onAdd, onDay, onClose, children, ...actions
         {!groups.length && !children.length && <p className="hint">Nada marcado neste dia.</p>}
         <div className="buttons">
           <button className="secondary" onClick={onDay}>Abrir o dia</button>
-          <button className="primary" onClick={onAdd}><Plus /> Nova tarefa</button>
+          <button className="primary" onClick={onAdd}><Plus /> Nova Tarefa</button>
         </div>
       </div>
     </Dialog>
