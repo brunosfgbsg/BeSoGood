@@ -228,14 +228,14 @@ export function App({ answer }: { answer: Answer | null }) {
         // Passou a repetir-se e ficou feita ao mesmo tempo: a feita é só a primeira vez.
         const series = changeTask(storedTask(tasks, task.id)!, edits(task, draft, false))
         const first = storedTask([series], `${series.id}@${series.start!.day}`)!
-        if (!(await apply([series, changeTask(first, completion(true, now, hour))]))) return
+        if (!(await apply([series, changeTask(first, completion(first, true, now, hour, accumulate))]))) return
         notify('Tarefa concluída')
         finish()
         return
       }
       const saved = scope === 'following'
         ? await apply(following(task, draft), 'Alterada esta e as seguintes')
-        : await change(task, { ...edits(task, draft, done), ...(done !== undefined && completion(done, now, hour)) },
+        : await change(task, { ...edits(task, draft, done), ...(done !== undefined && completion(draft, done, now, hour, accumulate)) },
           done ? 'Tarefa concluída' : undefined)
       if (saved) finish()
       return
@@ -276,7 +276,7 @@ export function App({ answer }: { answer: Answer | null }) {
 
   const actions = {
     onOpen: (task: PlacedTask) => setEditing({ task }),
-    onToggle: (task: PlacedTask) => void change(task, completion(!task.done, now, hour), task.done ? undefined : 'Tarefa concluída'),
+    onToggle: (task: PlacedTask) => void change(task, completion(task, !task.done, now, hour, accumulate), task.done ? undefined : 'Tarefa concluída'),
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 

@@ -187,17 +187,28 @@ try {
     // Sem o modo, continua onde foi concluída; ao reabrir, volta ao bloco planeado
     await page.locator('.week-page [data-drop="2026-12-30-0"] .block[data-status=done]', { hasText: 'Rever' }).waitFor()
     assert.equal(await at(28, 1, 'Rever').count(), 0)
-    // Arrastar ou mudar o dia de uma que avançou escolhe um bloco novo, que fica
     await at(30, 0, 'Rever').click()
     await page.getByRole('button', { name: 'Reabrir' }).click()
     await at(28, 1, 'Rever').waitFor()
+    // Concluída com o modo desligado, fica no bloco que já passou, e continua lá ao voltar a ligar
+    await at(28, 1, 'Rever').click()
+    await page.getByRole('button', { name: 'Concluir' }).click()
+    const inItsBlock = page.locator('.week-page [data-drop="2026-12-29-0"] .block[data-status=done]', { hasText: 'Rever' })
+    await inItsBlock.waitFor()
     await accumulate()
+    await inItsBlock.waitFor()
+    await inItsBlock.click()
+    await page.getByRole('button', { name: 'Reabrir' }).click()
+    // A última parte fica no bloco atual, e a outra logo antes
+    await at(30, 0, 'Rever').waitFor()
+    await at(29, 1, 'Rever').waitFor()
+    // Arrastar ou mudar o dia de uma que avançou escolhe um bloco novo, que fica
     await at(30, 0, 'Rever').click()
     await page.getByLabel('Dia em que a faço').fill('2026-12-31')
     await page.getByRole('button', { name: 'Guardar' }).click()
-    await at(31, 0, 'Rever').waitFor()
+    await at(31, 1, 'Rever').waitFor()
     await accumulate()
-    await at(31, 0, 'Rever').waitFor()
+    await at(31, 1, 'Rever').waitFor()
     assert.equal(await at(28, 1, 'Rever').count(), 0)
     await tab('Dia').click()
 

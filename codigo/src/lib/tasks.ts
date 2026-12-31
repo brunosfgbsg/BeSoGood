@@ -186,7 +186,7 @@ export const completed = (tasks: Task[]) =>
 export type PlacedTask = Task & {
   /** De onde veio, se avançou para o presente. */
   carriedFrom?: Slot
-  /** A acumular, o bloco já acabou mas o seguinte ainda não começou: continua no mesmo sítio e a tempo. */
+  /** A acumular, a tarde já acabou mas o dia ainda não: continua no mesmo sítio e a tempo. */
   waiting?: boolean
   /** A regra da série, numa repetição. */
   rule?: Repeat
@@ -194,29 +194,26 @@ export type PlacedTask = Task & {
   agendaOnly?: boolean
 }
 
-/**
- * O bloco útil em que se acumula. A manhã passa à tarde às 13:00; a tarde só passa à manhã do dia útil
- * seguinte às 09:00, porque quem trabalha à noite ou ao fim de semana ainda a pode acabar.
- */
+/** O bloco útil para onde se avança: a manhã até às 13:00 e a tarde até à meia-noite. Ao fim de semana, é a manhã de segunda. */
 export function currentSlot(day: Day, hour: number): Slot {
-  if (!isWeekend(day) && hour >= STARTS[0]) return { day, half: hour < ENDS[0] ? 0 : 1 }
-  let before = addDays(day, -1)
-  while (isWeekend(before)) before = addDays(before, -1)
-  return { day: before, half: 1 }
+  if (!isWeekend(day)) return { day, half: hour < ENDS[0] ? 0 : 1 }
+  while (isWeekend(day)) day = addDays(day, 1)
+  return { day, half: 0 }
 }
 
 /**
  * Onde se mostra uma tarefa. As concluídas ficam no meio dia em que foram concluídas. A acumular para
- * o presente, o que ficou por fazer num bloco que já acabou passa para o atual, quando este começa.
+ * o presente, uma tarefa que ficou por fazer avança só o suficiente para a última parte ficar no bloco atual;
+ * as outras partes ficam antes dela. A que acaba à tarde só avança à meia-noite.
  * É só uma forma de ver: o bloco escolhido continua gravado em `start`.
  */
 export function place(task: PlacedTask, day: Day, hour: number, accumulate: boolean): PlacedTask {
   if (task.deleted) return task
   if (task.done) return task.doneIn ? { ...task, start: task.doneIn } : task
-  if (!accumulate || !task.start || task.agendaOnly || !hasPassed(endOf(task)!, ENDS, day, hour)) return task
-  const current = currentSlot(day, hour)
-  if (slotKey({ start: current }) <= slotKey({ start: endOf(task) })) return { ...task, waiting: true }
-  return { ...task, start: current, carriedFrom: task.start }
+  const end = endOf(task)
+  if (!accumulate || !end || task.agendaOnly || !hasPassed(end, ENDS, day, hour)) return task
+  if (end.day === day && end.half === 1) return { ...task, waiting: true }
+  return { ...task, start: startFor(task.halves, task.halves, currentSlot(day, hour)), carriedFrom: task.start! }
 }
 
 /** O meio dia em que se está a trabalhar ou, fora de horas, o último que acabou. */
@@ -228,9 +225,17 @@ export function workedSlot(day: Day, hour: number): Slot {
   return { day: before, half: 1 }
 }
 
-/** O que muda ao concluir ou reabrir. Ao reabrir, volta ao bloco que estava planeado. */
-export const completion = (done: boolean, day: Day, hour: number): Partial<Task> =>
-  ({ done, doneIn: done ? workedSlot(day, hour) : undefined })
+/**
+ * O que muda ao concluir ou reabrir. Ao reabrir, volta ao bloco que estava planeado.
+ * Sem acumular, uma tarefa cujo bloco já passou fica concluída nesse bloco, e não a esta hora.
+ */
+export function completion(
+  task: Pick<Task, 'start' | 'halves'>, done: boolean, day: Day, hour: number, accumulate: boolean,
+): Partial<Task> {
+  if (!done) return { done, doneIn: undefined }
+  const end = endOf(task)
+  return { done, doneIn: !accumulate && end && hasPassed(end, ENDS, day, hour) ? end : workedSlot(day, hour) }
+}
 
 /**
  * As definições partilhadas entre dispositivos vão num registo com a forma de uma tarefa apagada:

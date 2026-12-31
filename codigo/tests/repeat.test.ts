@@ -44,17 +44,16 @@ test('a acumular, nunca se juntam duas da mesma série no bloco atual', () => {
   const daily = [series('day', '2026-12-01')]
   expect(at(daily, '2027-01-06', 10)).toEqual([])
   expect(at(daily, '2027-01-06', 15)).toEqual(['2027-01-06'])
-  // À noite continua na tarde; às 09:00 já lá está a do dia seguinte
+  // À noite continua na tarde; à meia-noite já lá está a do dia seguinte
   expect(at(daily, '2027-01-06', 20)).toEqual(['2027-01-06'])
-  expect(at(daily, '2027-01-07', 8)).toEqual(['2027-01-06'])
-  expect(at(daily, '2027-01-07', 9)).toEqual([])
+  expect(at(daily, '2027-01-07', 0)).toEqual([])
   expect(at([series('week', '2026-12-21')], '2027-01-06', 10)).toEqual(['2027-01-06'])
 })
 
 test('concluir uma vez não mexe nas outras, e dois dispositivos não a duplicam', () => {
   const master = series('day', '2026-12-01', null, { deadline: '2026-12-02' })
   const once = (now: number, changes: Partial<Task>) => changeTask(storedTask([master], 's@2027-01-05')!, changes, now)
-  const a = once(10, completion(true, '2027-01-06', 10))
+  const a = once(10, completion(master, true, '2027-01-06', 10, true))
   const b = once(20, { title: 'Regar tudo' })
   expect(a.deadline).toBe('2027-01-06')
   expect(isTask(a)).toBe(true)
@@ -69,7 +68,7 @@ test('concluir uma vez não mexe nas outras, e dois dispositivos não a duplicam
 
 test('alterar ou apagar esta e as seguintes', () => {
   const master = series('day', '2026-12-01')
-  const done = changeTask(storedTask([master], 's@2027-01-05')!, completion(true, '2027-01-05', 10))
+  const done = changeTask(storedTask([master], 's@2027-01-05')!, completion(master, true, '2027-01-05', 10, true))
   const moved = changeTask(storedTask([master], 's@2027-01-08')!, { start: { day: '2027-01-09', half: 1 } })
   const all = [master, done, moved]
   const from = storedTask(all, 's@2027-01-06')!

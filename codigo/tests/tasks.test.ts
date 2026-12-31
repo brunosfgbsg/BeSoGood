@@ -133,50 +133,56 @@ test('arrastar uma parte da tarefa leva o resto atrás', () => {
   expect(startFor(2, 2, at('2027-01-09', 1))).toEqual(at('2027-01-09', 0))
 })
 
-test('o bloco útil onde se acumula: a tarde dura até às 09:00 do dia útil seguinte', () => {
-  expect(currentSlot('2026-12-30', 8)).toEqual(at('2026-12-29', 1))
-  expect(currentSlot('2026-12-30', 9)).toEqual(at('2026-12-30', 0))
+test('o bloco para onde se avança: a tarde dura até à meia-noite e o fim de semana conta como segunda', () => {
+  expect(currentSlot('2026-12-30', 0)).toEqual(at('2026-12-30', 0))
+  expect(currentSlot('2026-12-30', 12)).toEqual(at('2026-12-30', 0))
   expect(currentSlot('2026-12-30', 13)).toEqual(at('2026-12-30', 1))
   expect(currentSlot('2026-12-30', 23)).toEqual(at('2026-12-30', 1))
-  expect(currentSlot('2027-01-01', 19)).toEqual(at('2027-01-01', 1))
-  expect(currentSlot('2027-01-03', 15)).toEqual(at('2027-01-01', 1))
-  expect(currentSlot('2027-01-04', 8)).toEqual(at('2027-01-01', 1))
-  expect(currentSlot('2027-01-04', 9)).toEqual(at('2027-01-04', 0))
+  expect(currentSlot('2027-01-02', 0)).toEqual(at('2027-01-04', 0))
+  expect(currentSlot('2027-01-03', 15)).toEqual(at('2027-01-04', 0))
 })
 
-test('acumular: a da tarde espera, sem ficar atrasada, e só avança quando começa o dia útil seguinte', () => {
-  const see = (task: ReturnType<typeof createTask>, day: string, hour: number) => {
-    const placed = place(task, day, hour, true)
-    return [placed.start, statusOf(placed, day, hour), missed([placed], day, hour).length]
+test('acumular: a tarefa avança só até a última parte ficar no bloco atual', () => {
+  // Os blocos em que se vê, por exemplo «29m 29t»
+  const see = (day: string, half: Half, halves: number, now: string, hour: number) =>
+    slotsOf(place(createTask(draft({ start: at(day, half), halves })), now, hour, true))
+      .map((s) => `${s.day.slice(8)}${s.half ? 't' : 'm'}`).join(' ')
+  // Segunda à tarde e terça de manhã: avança às 13:00 de terça e, depois, à meia-noite
+  expect(see('2026-12-28', 1, 2, '2026-12-29', 12)).toBe('28t 29m')
+  expect(see('2026-12-28', 1, 2, '2026-12-29', 13)).toBe('29m 29t')
+  expect(see('2026-12-28', 1, 2, '2026-12-29', 23)).toBe('29m 29t')
+  expect(see('2026-12-28', 1, 2, '2026-12-30', 0)).toBe('29t 30m')
+  // Segunda à tarde e terça todo o dia: só avança à meia-noite de terça
+  expect(see('2026-12-28', 1, 3, '2026-12-29', 23)).toBe('28t 29m 29t')
+  expect(see('2026-12-28', 1, 3, '2026-12-30', 0)).toBe('29m 29t 30m')
+  // Sexta à tarde: no sábado já está na segunda, e as outras partes ficam na sexta
+  expect(see('2027-01-01', 1, 1, '2027-01-01', 23)).toBe('01t')
+  expect(see('2027-01-01', 1, 1, '2027-01-02', 0)).toBe('04m')
+  expect(see('2027-01-01', 0, 2, '2027-01-02', 0)).toBe('01t 04m')
+  expect(see('2027-01-01', 0, 2, '2027-01-04', 13)).toBe('04m 04t')
+  // Marcada para o fim de semana
+  expect(see('2027-01-02', 1, 1, '2027-01-02', 20)).toBe('02t')
+  expect(see('2027-01-02', 1, 1, '2027-01-03', 0)).toBe('04m')
+  // Muito longa e muito atrasada
+  expect(see('2026-06-01', 0, 60, '2026-12-30', 10)).toMatch(/29m 29t 30m$/)
+})
+
+test('acumular: até à meia-noite, a da tarde está a tempo', () => {
+  const see = (task: ReturnType<typeof createTask>, day: string, hour: number, accumulate = true) => {
+    const placed = place(task, day, hour, accumulate)
+    return [statusOf(placed, day, hour), missed([placed], day, hour).length]
   }
-  // Sexta à tarde: noite, fim de semana e segunda antes das 09:00
   const friday = createTask(draft({ start: at('2027-01-01', 1) }))
-  for (const [day, hour] of [['2027-01-01', 18], ['2027-01-01', 23], ['2027-01-02', 12], ['2027-01-03', 20], ['2027-01-04', 8]] as const)
-    expect(see(friday, day, hour)).toEqual([at('2027-01-01', 1), 'now', 0])
-  expect(see(friday, '2027-01-04', 9)).toEqual([at('2027-01-04', 0), 'now', 1])
-  // Com a data limite passada, fica vermelha mesmo à espera
-  expect(see({ ...friday, deadline: '2027-01-01' }, '2027-01-02', 10)).toEqual([at('2027-01-01', 1), 'late', 1])
-  // A da manhã passa à tarde às 13:00 e fica lá durante a noite
-  const morning = createTask(draft({ start: at('2026-12-30', 0) }))
-  expect(see(morning, '2026-12-30', 13)[0]).toEqual(at('2026-12-30', 1))
-  expect(see(morning, '2026-12-31', 8)[0]).toEqual(at('2026-12-30', 1))
-  expect(see(morning, '2026-12-31', 9)[0]).toEqual(at('2026-12-31', 0))
-  // Vários blocos: só conta o fim do último, e depois mantém a duração
-  const long = createTask(draft({ start: at('2026-12-29', 0), halves: 4 }))
-  expect(see(long, '2026-12-30', 22)[0]).toEqual(at('2026-12-29', 0))
-  expect(slotsOf(place(long, '2026-12-31', 9, true))).toHaveLength(4)
-  // Marcada para sábado, não anda para trás
-  const saturday = createTask(draft({ start: at('2027-01-02', 0) }))
-  expect(see(saturday, '2027-01-03', 10)[0]).toEqual(at('2027-01-02', 0))
-  expect(see(saturday, '2027-01-04', 9)[0]).toEqual(at('2027-01-04', 0))
-  // Sem acumular, nada muda
-  expect(statusOf(place(friday, '2027-01-01', 18, false), '2027-01-01', 18)).toBe('late')
+  expect(see(friday, '2027-01-01', 23)).toEqual(['now', 0])
+  expect(see(friday, '2027-01-02', 0)).toEqual(['now', 1])
+  expect(see({ ...friday, deadline: '2027-01-01' }, '2027-01-02', 0)).toEqual(['late', 1])
+  expect(see(friday, '2027-01-01', 18, false)).toEqual(['late', 1])
 })
 
 test('acumular: só avança o que ficou por fazer, e o original não muda', () => {
   const missed = createTask(draft({ start: at('2026-12-28', 0), halves: 2 }))
   const placed = place(missed, '2026-12-30', 15, true)
-  expect(placed).toEqual({ ...missed, start: at('2026-12-30', 1), carriedFrom: at('2026-12-28', 0) })
+  expect(placed).toEqual({ ...missed, start: at('2026-12-30', 0), carriedFrom: at('2026-12-28', 0) })
   expect(missed.start).toEqual(at('2026-12-28', 0))
   expect(statusOf(placed, '2026-12-30', 15)).toBe('now')
   expect(statusOf(place(missed, '2026-12-30', 20, true), '2026-12-30', 20)).toBe('now')
@@ -189,10 +195,10 @@ test('acumular: só avança o que ficou por fazer, e o original não muda', () =
   expect(place(missed, '2026-12-30', 15, false)).toBe(missed)
 })
 
-test('concluída, fica no bloco em que foi concluída, nos dois modos', () => {
+test('concluída a acumular, fica no bloco em que foi concluída, mesmo ao desligar', () => {
   const late = createTask(draft({ start: at('2026-12-28', 0), halves: 3 }))
   for (const task of [late, createTask(draft({ start: at('2027-01-08', 0) })), createTask(draft())]) {
-    const done = changeTask(task, completion(true, '2026-12-30', 20))
+    const done = changeTask(task, completion(task, true, '2026-12-30', 20, true))
     expect(done.start).toEqual(task.start)
     for (const mode of [true, false]) {
       const placed = place(done, '2027-01-05', 10, mode)
@@ -200,12 +206,25 @@ test('concluída, fica no bloco em que foi concluída, nos dois modos', () => {
       expect(entriesAt([placed], at('2026-12-30', 1))).toHaveLength(1)
       expect(entriesAt([placed], at('2026-12-31', 0))).toHaveLength(0)
     }
-    const reopened = changeTask(done, completion(false, '2027-01-05', 10))
+    const reopened = changeTask(done, completion(done, false, '2027-01-05', 10, true))
     expect(place(reopened, '2026-12-27', 10, false).start).toEqual(task.start)
   }
   expect([['2026-12-30', 8], ['2026-12-30', 13], ['2026-12-30', 14], ['2027-01-02', 10], ['2027-01-04', 7]]
     .map(([day, hour]) => workedSlot(day as string, hour as number)))
     .toEqual([at('2026-12-29', 1), at('2026-12-30', 0), at('2026-12-30', 1), at('2027-01-02', 0), at('2027-01-01', 1)])
+})
+
+test('concluída sem acumular, fica no bloco que já passou, e continua lá ao voltar a ligar', () => {
+  const done = (start: Draft['start'], halves = 1) => {
+    const task = createTask(draft({ start, halves }))
+    const changed = changeTask(task, completion(task, true, '2027-01-04', 10, false))
+    return [true, false].map((mode) => place(changed, '2027-01-05', 10, mode).start)
+  }
+  expect(done(at('2027-01-01', 1))).toEqual([at('2027-01-01', 1), at('2027-01-01', 1)])
+  // Com vários blocos, no último
+  expect(done(at('2026-12-31', 1), 2)[0]).toEqual(at('2027-01-01', 0))
+  // Por acabar, futura ou sem bloco: a esta hora
+  for (const start of [at('2027-01-04', 0), at('2027-01-06', 0), null]) expect(done(start)[0]).toEqual(at('2027-01-04', 0))
 })
 
 test('a escolha do modo vai com as tarefas, sem aparecer entre elas', () => {
