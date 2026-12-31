@@ -11,10 +11,10 @@ import type { Calendars } from '../lib/useCalendars'
 import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Events, type OpenEvent } from './Events'
-import { EventsToggle } from './EventsToggle'
-import { Check, Flip, Next, Plus, Previous } from './icons'
+import { Controls } from './Controls'
+import { Check, Flip, Plus } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
-import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import { TopBar, type TopBarProps } from './TopBar'
 import type { ListChoice } from './ListTabs'
 import { Tray, zoneOf } from './Tray'
 
@@ -31,6 +31,12 @@ interface Props extends TopBarProps {
 }
 
 const HALVES: Half[] = [0, 1]
+
+/** O ano, quando aparece, esconde-se nos ecrãs estreitos: já está no mês, em cima. */
+function WithYear({ text }: { text: string }) {
+  const [day, month, year] = text.split(' ')
+  return <>{day} {month}{year && <span className="year"> {year}</span>}</>
+}
 
 const LAYOUT = 'besogood-semana'
 
@@ -102,17 +108,15 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
       <TopBar {...bar} view="week" />
       <div className="week-title">
         <h1>
-          {shortDate(monday, sunday)} a {shortDate(sunday, now)}
+          <WithYear text={shortDate(monday, sunday)} /> a <WithYear text={shortDate(sunday, now)} />
           {monday === startOfWeek(now)
             ? <small>Esta semana</small>
             : <button onClick={() => onDay(now)}>Voltar a esta semana</button>}
         </h1>
-        <div className="arrows">
+        <Controls day={day} onDay={onDay} calendars={calendars} onSettings={bar.onSettings}
+          unit="Semana" previous={addDays(day, -7)} next={addDays(day, 7)}>
           <button className="icon flip" aria-label={columns ? 'Pôr os dias em linhas' : 'Pôr os dias em colunas'} onClick={flip}><Flip /></button>
-          <PickDay day={day} onDay={onDay} />
-          <button className="icon" aria-label="Semana anterior" onClick={() => onDay(addDays(day, -7))}><Previous /></button>
-          <button className="icon" aria-label="Semana seguinte" onClick={() => onDay(addDays(day, 7))}><Next /></button>
-        </div>
+        </Controls>
       </div>
 
       <CalendarNote calendars={calendars} from={monday} to={sunday} period="desta semana" />
@@ -121,7 +125,6 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
         <div className="grid" data-cols={columns || undefined} data-events={!!events || undefined}
           style={events ? { '--all': `${allDay * 1.2 + .6}rem` } as React.CSSProperties : undefined}>
           <div className="hours">
-            <EventsToggle className="cal-toggle" calendars={calendars} onSettings={bar.onSettings} />
             {events && <em className="all-label" aria-hidden="true">Dia todo</em>}
             {HALVES.map((half) => (
               <span key={half} aria-hidden="true">{HALF_NAMES[half]} <small>{HALF_HOURS[half]}</small></span>

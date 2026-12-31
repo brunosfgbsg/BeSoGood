@@ -38,8 +38,7 @@ export function TopBar({ view, day, onDay, onView, sync, onSettings, onSearch, r
   return (
     <div className="bar">
       <label className="month">
-        {/* No mês, o nome dele já está no título. */}
-        {view === 'month' ? day.slice(0, 4) : monthYear(day)}
+        {monthYear(day)}
         <DayInput day={day} onDay={onDay} />
       </label>
       <SyncNote sync={sync} onSettings={onSettings} />

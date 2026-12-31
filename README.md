@@ -26,6 +26,7 @@ CHROME=/caminho/do/chrome node scripts/e2e-repeat.mjs   # tarefas que se repetem
 CHROME=/caminho/do/chrome node scripts/e2e-calendar.mjs # Google Calendar a fingir
 CHROME=/caminho/do/chrome node scripts/e2e-search.mjs   # pesquisa, em todos os tamanhos de ecrã
 CHROME=/caminho/do/chrome node scripts/e2e-month.mjs    # vista do mês e a mesma data em todas as vistas
+CHROME=/caminho/do/chrome node scripts/e2e-positions.mjs # botões no mesmo sítio em todas as vistas e ecrãs
 ```
 
 ## Nova versão

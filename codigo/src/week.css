@@ -1,6 +1,6 @@
 /*
  * Semana com os dias em colunas, a manhã em cima e a tarde em baixo. É assim em todos os ecrãs, a não ser que
- * se troque no botão ao lado das setas: nesse caso vale só o que está em styles.css e calendar.css.
+ * se troque no botão ao lado do olho: nesse caso vale só o que está em styles.css e calendar.css.
  */
 .grid[data-cols] {
   --label: 4.6rem; --half: clamp(8.5rem, 24dvh, 15rem);
@@ -32,15 +32,12 @@
 }
 @media (min-width: 760px) {
   [data-side] .grid[data-cols] { --half: clamp(7rem, 19dvh, 15rem); }
-  [data-cols] .cal-toggle { width: 2.9rem; height: 2.1rem; justify-self: start; margin-left: .7rem; }
-  [data-cols] .cal-toggle::after { width: 4.4rem; }
 }
 @media (min-width: 1200px) {
   .grid[data-cols] .cell .event { display: flex; }
 }
 
 /* No telemóvel as colunas são estreitas: os nomes das metades ficam ao alto e os textos partem-se em várias linhas. */
-.week-title .flip + .pick-day + .icon::before { display: block; }
 @media (max-width: 759px) {
   .grid[data-cols] {
     --label: 1.9rem; --half: 11rem; --text: .8125rem;
@@ -51,8 +48,6 @@
     .hours span { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: .4rem; padding: 0; writing-mode: vertical-rl; }
     .hours small { display: inline; }
     .all-label { visibility: hidden; padding: 0; width: 0; height: 0; }
-    .cal-toggle { align-self: center; width: calc(var(--label) - 4px); height: 1.8rem; }
-    .cal-toggle::after { width: 2.75rem; }
     .cell { min-height: var(--half); padding: 2px; }
     .all-day, .all-day:empty { padding: 3px 2px; }
     .block { flex-shrink: 0; min-height: 1.6rem; padding: .25rem .4rem; border-radius: .55rem; font-size: var(--text); line-height: 1.18; }
@@ -75,8 +70,6 @@
 }
 /* iPhone normal e iPhone Duo fechado: menos de 50 pontos para cada dia. */
 @media (max-width: 599px) {
-  .week-page .week-title h1 { font-size: 1.05rem; white-space: nowrap; }
-  .week-page .arrows .icon { width: 2.25rem; }
   .grid[data-cols] {
     --label: 1.6rem; --half: 13rem; --text: .6875rem;
     .hours span { font-size: .875rem; }

@@ -1,11 +1,6 @@
 /* Mês: a grelha enche o ecrã, e cada dia mostra as linhas que lá couberem. */
 .cover[data-view] .month-page { display: flex; flex-direction: column; }
-.month-page .week-title { gap: .6rem; }
-.month-page .week-title h1 { flex: 1; }
 .month-page .week-title h1::first-letter { text-transform: uppercase; }
-.show-events { flex: none; width: 2.5rem; height: 2.5rem; color: var(--soft); background: var(--glass); box-shadow: var(--top), var(--raise); }
-.show-events svg { width: 1.2rem; }
-.show-events[aria-pressed='true'], .show-events[aria-pressed='true']:hover { color: #fff; background: linear-gradient(var(--accent-top), var(--accent)); box-shadow: inset 0 1px 0 #ffffff45, 0 1px 3px #0003; }
 .month-grid {
   --line-h: .9375rem; --min: 4.6rem;
   flex: 1 0 auto; display: grid; grid-template: 1.5rem repeat(var(--weeks), minmax(var(--min), 1fr)) / repeat(7, minmax(0, 1fr));
@@ -53,11 +48,10 @@
 
 @media (max-width: 759px) {
   [data-side] .month-page { padding-bottom: calc(.3rem + var(--bottom)); }
-  .month-page .week-title { margin-bottom: .5rem; }
 }
 @media (min-width: 760px) {
   .cover[data-view='month'] :is(.day, .list-page) { display: none; }
-  .cover[data-view='month'] .book { grid-template-columns: minmax(0, 1fr); max-width: 92rem; }
+  .cover[data-view='month'] .book { grid-template-columns: minmax(0, 1fr); }
   .month-grid { --line-h: 1.375rem; --min: 5.6rem; grid-template-rows: 1.9rem repeat(var(--weeks), minmax(var(--min), 1fr)); }
   .month-names { font-size: .8125rem; }
   .month-day > b { left: .35rem; transform: none; min-width: 1.6rem; font-size: .9375rem; line-height: 1.6rem; }

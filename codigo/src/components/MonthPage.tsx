@@ -9,11 +9,11 @@ import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Dialog } from './Dialog'
 import { CalendarMark, type OpenEvent } from './Events'
-import { EventsToggle } from './EventsToggle'
-import { Check, Flag, Next, Plus, Previous } from './icons'
+import { Controls } from './Controls'
+import { Check, Flag, Plus } from './icons'
 import { PriorityMark } from './Priority'
 import { TaskRow, type TaskActions } from './TaskRow'
-import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import { TopBar, type TopBarProps } from './TopBar'
 
 interface Props extends TopBarProps, TaskActions {
   tasks: PlacedTask[]
@@ -87,12 +87,8 @@ export function MonthPage({ tasks, now, onAdd, calendars, onEvent, onOpen, onTog
             ? <small>Este mês</small>
             : <button onClick={() => onDay(now)}>Voltar a este mês</button>}
         </h1>
-        <EventsToggle className="icon show-events" calendars={calendars} onSettings={bar.onSettings} />
-        <div className="arrows">
-          <PickDay day={day} onDay={onDay} />
-          <button className="icon" aria-label="Mês anterior" onClick={() => onDay(addMonths(day, -1))}><Previous /></button>
-          <button className="icon" aria-label="Mês seguinte" onClick={() => onDay(addMonths(day, 1))}><Next /></button>
-        </div>
+        <Controls day={day} onDay={onDay} calendars={calendars} onSettings={bar.onSettings}
+          unit="Mês" previous={addMonths(day, -1)} next={addMonths(day, 1)} />
       </div>
       <CalendarNote calendars={calendars} from={startOfMonth(day)} to={endOfMonth(day)} period="deste mês" />
 

@@ -126,7 +126,7 @@ try {
   for (const colorScheme of ['dark', 'light']) {
     Object.assign(google, { answer: 'denied', asked: [], status: 200, broken: null })
     const { context, page, tab, fold } = await open(colorScheme)
-    const toggle = page.locator('.cal-toggle')
+    const toggle = page.locator('.week-page .show-events')
     const shot = (name) => shots && page.screenshot({ path: `${shots}/cal-${name}-${colorScheme}.png` })
     await tab('Semana').click()
     await shot('fechado-sem')

@@ -260,7 +260,7 @@ dialog.compact { padding: .7rem .9rem .95rem; }
 
 @media (min-width: 760px) {
   .cover, .cover[data-view] { padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom)); }
-  .book { gap: 1rem; max-width: 78rem; }
+  .book { gap: 1rem;  }
   .page, .cover[data-view] .page { padding: .6rem 1rem 1rem; }
   .day { box-shadow: none; }
   /* As tarefas são um painel que flutua ao lado do dia, como a barra lateral do macOS. */
@@ -328,11 +328,7 @@ dialog.compact { padding: .7rem .9rem .95rem; }
   .compact .segments span { line-height: calc(2.25rem - 6px); }
 }
 
-/* iPad ao alto: o estado da sincronização e o seletor passam para a linha de baixo, para o cabeçalho caber. */
+/* iPad ao alto */
 @media (min-width: 760px) and (max-width: 1000px) {
-  :root:not([data-side]) :is(.day, .week-page) .bar { flex-wrap: wrap; }
-  :root:not([data-side]) :is(.day, .week-page) .month { margin-right: auto; }
-  :root:not([data-side]) :is(.day, .week-page) .sync-note { order: 1; flex: 1 0 calc(100% - 12rem); margin: 0; }
-  :root:not([data-side]) :is(.day, .week-page) .switch { order: 1; margin: 0; }
   :root:not([data-side]) .list-page .lists button { padding-inline: 0; font-size: .75rem; }
 }

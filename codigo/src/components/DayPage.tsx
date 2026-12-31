@@ -9,10 +9,10 @@ import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Events, type OpenEvent } from './Events'
-import { EventsToggle } from './EventsToggle'
-import { Next, Plus, Previous } from './icons'
+import { Controls } from './Controls'
+import { Plus } from './icons'
 import { TaskRow, type TaskActions } from './TaskRow'
-import { PickDay, TopBar, type TopBarProps } from './TopBar'
+import { TopBar, type TopBarProps } from './TopBar'
 import type { ListChoice } from './ListTabs'
 import { Tray, zoneOf } from './Tray'
 
@@ -58,12 +58,8 @@ export function DayPage({
             {weekdayName(day)}
             {day === now ? <small>Hoje</small> : <button onClick={() => onDay(now)}>Voltar a hoje</button>}
           </h1>
-          <EventsToggle className="icon show-events" calendars={calendars} onSettings={onSettings} />
-          <div className="arrows">
-            <PickDay day={day} onDay={onDay} />
-            <button className="icon" aria-label="Dia anterior" onClick={() => onDay(addDays(day, -1))}><Previous /></button>
-            <button className="icon" aria-label="Dia seguinte" onClick={() => onDay(addDays(day, 1))}><Next /></button>
-          </div>
+          <Controls day={day} onDay={onDay} calendars={calendars} onSettings={onSettings}
+          unit="Dia" previous={addDays(day, -1)} next={addDays(day, 1)} />
         </div>
         <div className="week">
           {week.map((d) => (

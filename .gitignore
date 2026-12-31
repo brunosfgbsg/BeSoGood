@@ -3,6 +3,7 @@ dist
 dist-calendario
 dist-pesquisa
 dist-mes
+dist-posicoes
 releases
 *.log
 .wrangler
