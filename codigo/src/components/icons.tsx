@@ -26,5 +26,7 @@ export const Search = () => <Icon d="M10.8 4a6.8 6.8 0 100 13.6 6.8 6.8 0 000-13
 export const Flag = () => <Icon d="M6 21V4h12l-3 4.5L18 13H6" />
 /* Uma tabela com os títulos em cima e ao lado, e uma seta a trocá-los. */
 export const Flip = () => <Icon d="M4 4h.01M9 4h11M4 9v11M10.5 18.5h3a5 5 0 005-5v-3M13 16l-2.5 2.5L13 21M16 13l2.5-2.5L21 13" />
-export const Clock = () => <Icon d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
+const EYE = 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9a3 3 0 100 6 3 3 0 000-6z'
+export const Eye = () => <Icon d={EYE} />
+export const EyeOff = () => <Icon d="M9.9 5.8A9 9 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 01-2.6 3.3M6.3 7.3A15.5 15.5 0 002.5 12S6 18.5 12 18.5a9 9 0 004.4-1.2M9.9 9.9a3 3 0 004.2 4.2M4 4l16 16" />
 export const Refresh = () => <Icon d="M19.5 12a7.5 7.5 0 11-2.2-5.3L19.5 9M19.5 4v5h-5" />

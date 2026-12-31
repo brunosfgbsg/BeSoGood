@@ -151,13 +151,13 @@ try {
     await search.getByRole('button', { name: 'Ver na agenda: Reunião com o banco' }).click()
     await page.getByRole('region', { name: 'Terça-feira, 9 de fevereiro' }).waitFor()
 
-    // Um compromisso abre na semana dele, mesmo com os compromissos escondidos
+    // Um compromisso abre no dia dele, mesmo com os compromissos escondidos
     await page.evaluate(() => localStorage.setItem('besogood-compromissos', 'nao'))
     await page.reload()
     await tab('Pesquisar').click()
     await input.fill('corrida')
     await search.getByRole('button', { name: /^Ver na agenda: Corrida/ }).click()
-    await page.locator('.week-page .event', { hasText: 'Corrida' }).waitFor()
+    await page.locator('.day .event', { hasText: 'Corrida' }).waitFor()
 
     // Mudar uma tarefa a partir da pesquisa volta à agenda
     await page.keyboard.press('Control+k')

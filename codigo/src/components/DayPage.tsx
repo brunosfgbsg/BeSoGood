@@ -1,10 +1,15 @@
 import {
   addDays, dayNumber, longDate, startOfWeek, weekdayName, weekdayShort, type Day,
 } from '../lib/days'
+import { eventsBetween, inHalf, piecesOn } from '../lib/calendar'
 import { isOff } from '../lib/holidays'
 import { entriesAt, HALF_HOURS, HALF_NAMES, overdue, type Half, type Slot, type Task } from '../lib/tasks'
+import type { Calendars } from '../lib/useCalendars'
 import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
+import { CalendarNote } from './CalendarNote'
+import { Events, type OpenEvent } from './Events'
+import { EventsToggle } from './EventsToggle'
 import { Next, Plus, Previous } from './icons'
 import { TaskRow, type TaskActions } from './TaskRow'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
@@ -18,14 +23,23 @@ interface Props extends TaskActions, TopBarProps {
   choice: ListChoice
   dragging: Dragging
   onToday: (task: Task) => void
+  calendars: Calendars
+  onEvent: (event: OpenEvent) => void
+  /** A página está à vista? Escondida, não se dá ao trabalho de procurar os compromissos. */
+  active: boolean
 }
 
 export function DayPage({
-  tasks, day, now, onDay, onAdd, choice, dragging, onToday, onView, sync, onSettings, onSearch, refresh, ...actions
+  tasks, day, now, onDay, onAdd, choice, dragging, onToday, onView, sync, onSettings, onSearch, refresh, calendars, onEvent, active, ...actions
 }: Props) {
   const bar = { onView, sync, onSettings, onSearch, refresh }
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))
   const past = day === now ? overdue(tasks, now) : []
+  const { data } = calendars
+  const events = active && calendars.available && calendars.visible ? data : null
+  const byId = new Map(events?.calendars.map((c) => [c.id, c]))
+  const pieces = events ? piecesOn(eventsBetween(events.events, day, day), day).filter((p) => byId.has(p.event.calendar)) : []
+  const allDay = pieces.filter((p) => p.all)
   const { drag, handle, isDragging } = dragging
   const swipe = useSwipe((direction) => !isDragging() && onDay(addDays(day, direction)))
   const dragProps = (task: Task, part = 1) => ({ dragged: drag?.task.id === task.id, handle: handle(task, part) })
@@ -44,6 +58,7 @@ export function DayPage({
             {weekdayName(day)}
             {day === now ? <small>Hoje</small> : <button onClick={() => onDay(now)}>Voltar a hoje</button>}
           </h1>
+          <EventsToggle className="icon show-events" calendars={calendars} onSettings={onSettings} />
           <div className="arrows">
             <PickDay day={day} onDay={onDay} />
             <button className="icon" aria-label="Dia anterior" onClick={() => onDay(addDays(day, -1))}><Previous /></button>
@@ -72,7 +87,14 @@ export function DayPage({
         </div>
       </header>
 
+      {active && <CalendarNote calendars={calendars} from={day} to={day} period="deste dia" />}
+
       <div className="day-area">
+      {allDay.length > 0 && (
+        <section className="day-events" aria-label="Compromissos do dia todo">
+          <Events pieces={allDay} calendars={byId} day={day} onOpen={onEvent} />
+        </section>
+      )}
       {/* As que têm data limite e ainda estão a tempo não são atrasadas, mas não se podem perder de vista. */}
       {([['Atrasadas', 'late'], ['Por acabar', 'now']] as const).map(([title, status]) => {
         const group = past.filter((task) => actions.status(task) === status)
@@ -98,6 +120,9 @@ export function DayPage({
             <h2>
               {HALF_NAMES[half]} <span>{HALF_HOURS[half]}</span>
             </h2>
+            {pieces.some((p) => inHalf(p, half)) && (
+              <Events pieces={pieces.filter((p) => inHalf(p, half))} calendars={byId} day={day} half={half} onOpen={onEvent} />
+            )}
             <ul>
               {entries.map(({ task, part }) => (
                 <TaskRow key={task.id} task={task} part={part} now={now} {...actions} {...dragProps(task, part)} />

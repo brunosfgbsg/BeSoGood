@@ -139,6 +139,19 @@ interface EventEntry {
   attendees?: { self?: boolean; responseStatus?: string }[]
 }
 
+/**
+ * O que mudou num calendário desde `since`, resumido numa linha: se o resumo for o mesmo da última vez, não há nada
+ * de novo e não vale a pena voltar a ler tudo. Conta também os apagados. (O `syncToken` do Google não serve aqui: não
+ * aceita os limites de datas, e era preciso ler a vida inteira de cada calendário.)
+ */
+export async function readChanges(calendar: GoogleCalendar, since: number): Promise<string> {
+  const list = await read<{ id: string; updated?: string; status?: string }>(`calendars/${encodeURIComponent(calendar.id)}/events`, [
+    ['updatedMin', new Date(since).toISOString()], ['maxResults', '250'], ['maxAttendees', '1'],
+    ['fields', 'items(id,updated,status),nextPageToken'],
+  ])
+  return list.map((e) => `${e.id} ${e.updated} ${e.status}`).sort().join('\n')
+}
+
 export async function readEvents(calendar: GoogleCalendar, { from, to }: { from: Day; to: Day }): Promise<GoogleEvent[]> {
   const list = await read<EventEntry>(`calendars/${encodeURIComponent(calendar.id)}/events`, [
     ['singleEvents', 'true'], ['orderBy', 'startTime'], ['maxResults', '2500'],

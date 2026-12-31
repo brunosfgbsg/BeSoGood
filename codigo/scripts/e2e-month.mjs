@@ -155,7 +155,7 @@ try {
     const day = (d) => page.locator(`[data-day="${d}"]`)
     const lines = async (d) => (await day(d).locator('.line-item, .more').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
     await tab('Mês').click()
-    await page.locator('.month-events').click()
+    await page.locator('.month-page .show-events').click()
     await page.getByRole('button', { name: 'Ligar ao Google Calendar' }).click()
     await page.locator('.line-event').first().waitFor()
     await page.getByRole('button', { name: 'Mês seguinte' }).click()
@@ -206,7 +206,7 @@ try {
       await page.locator('dialog').getByText('09:00 às 17:00').waitFor()
       await page.getByRole('button', { name: 'Fechar' }).click()
     }
-    await page.locator('.month-events').click()
+    await page.locator('.month-page .show-events').click()
     assert.equal(await page.locator('.line-event').count(), 0)
     await day('2027-01-04').locator('.month-open').click({ position: { x: 8, y: 8 } })
     await page.getByRole('button', { name: 'Abrir o dia' }).click()

@@ -55,3 +55,20 @@
   .cell:has(.events) .fill { min-height: .9rem; }
   .block { padding-block: .25rem; }
 }
+
+/* No dia há espaço: linhas maiores, fáceis de tocar, e o título inteiro. */
+.day-area .event { align-items: flex-start; gap: .5rem; height: auto; min-height: 2.25rem; padding: .45rem .3rem; font-size: .9375rem; line-height: 1.35rem; white-space: normal; }
+.day-area .events { margin-bottom: .35rem; }
+.day-area .cal-mark { width: 1.35rem; height: 1.35rem; font-size: .8125rem; border-radius: .38rem; }
+.day-area .event-title { overflow-wrap: anywhere; }
+.day-events { margin-top: .9rem; padding: .35rem .7rem; border-radius: 1.25rem; background: var(--card); box-shadow: var(--top), var(--lift); }
+.day-events .events { margin: 0; }
+.day > .cal-note { margin: .7rem 0 0; }
+/* Em ecrãs estreitos, o olho cabe sem partir o nome do dia. */
+@media (max-width: 480px) {
+  .date:has(.show-events) { gap: .5rem; }
+  .date:has(.show-events) .number { font-size: 3.4rem; }
+  .date:has(.show-events) h1 { font-size: 1.2rem; white-space: nowrap; }
+  .date:has(.show-events) :is(small, h1 button) { font-size: .875rem; }
+  .date .show-events, .date .arrows .icon { width: 2.3rem; height: 2.3rem; }
+}

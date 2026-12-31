@@ -11,7 +11,8 @@ import type { Calendars } from '../lib/useCalendars'
 import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Events, type OpenEvent } from './Events'
-import { Check, Clock, Flip, Next, Plus, Previous } from './icons'
+import { EventsToggle } from './EventsToggle'
+import { Check, Flip, Next, Plus, Previous } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
 import type { ListChoice } from './ListTabs'
@@ -120,10 +121,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
         <div className="grid" data-cols={columns || undefined} data-events={!!events || undefined}
           style={events ? { '--all': `${allDay * 1.2 + .6}rem` } as React.CSSProperties : undefined}>
           <div className="hours">
-            {calendars.available && (
-              <button className="cal-toggle" aria-label="Compromissos do Google Calendar" aria-pressed={!!events}
-                onClick={() => (data ? calendars.show(!calendars.visible) : bar.onSettings())}><Clock /></button>
-            )}
+            <EventsToggle className="cal-toggle" calendars={calendars} onSettings={bar.onSettings} />
             {events && <em className="all-label" aria-hidden="true">Dia todo</em>}
             {HALVES.map((half) => (
               <span key={half} aria-hidden="true">{HALF_NAMES[half]} <small>{HALF_HOURS[half]}</small></span>

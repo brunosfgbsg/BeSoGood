@@ -269,14 +269,12 @@ export function App({ answer }: { answer: Answer | null }) {
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
-  /** Os compromissos veem-se na semana e no mês; as tarefas, na vista em que se estiver. */
+  /** Mostra-se na vista em que se estiver; da lista das tarefas, passa-se ao dia. */
   const go = (target: Day, what: 'task' | 'event') => {
     setSearching(false)
     setDay(target)
-    if (what === 'event') {
-      calendars.show(true)
-      if (view !== 'month') show('week')
-    } else if (view === 'tasks') show('day')
+    if (what === 'event') calendars.show(true)
+    if (view === 'tasks') show('day')
   }
 
   const bar = {
@@ -301,6 +299,9 @@ export function App({ answer }: { answer: Answer | null }) {
           choice={choice}
           dragging={dragging}
           onToday={(task) => move(task, { day: now, half: 0 })}
+          calendars={calendars}
+          onEvent={setEvent}
+          active={view === 'day' || view === 'tasks'}
         />
         <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onSearch={bar.onSearch} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (

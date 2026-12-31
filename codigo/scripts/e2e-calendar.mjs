@@ -36,7 +36,7 @@ const EVENTS = {
   equipa: [all('Férias da Ana', '2026-12-31', '2027-01-01'), at('Ponto de situação', '2026-12-29', '16:30', '17:00'), at('Revisão semanal', '2026-12-30', '11:30', '12:00')],
   direcao: [at(undefined, '2026-12-28', '15:00', '16:00'), at(undefined, '2026-12-30', '12:00', '13:00')],
 }
-const google = { answer: 'ok', asked: [], calls: 0, status: 200, broken: null, scope: null }
+const google = { answer: 'ok', asked: [], calls: 0, log: [], changes: {}, status: 200, broken: null, scope: null }
 const task = (title, day, half, halves = 1, extra = {}) => ({
   id: title, title, notes: '', deadline: null, start: day && { day, half }, halves, done: false, deleted: false, createdAt: 1, updatedAt: 1, ...extra,
 })
@@ -83,6 +83,8 @@ async function open(colorScheme, size = 'fechado') {
       const second = url.searchParams.get('pageToken')
       return route.fulfill({ headers: cors, json: second ? { items: CALENDARS.slice(4) } : { items: CALENDARS.slice(0, 4), nextPageToken: 'b' } })
     }
+    google.log.push(`${url.searchParams.has('updatedMin') ? 'resumo' : 'tudo'} ${calendar}`)
+    if (url.searchParams.has('updatedMin')) return route.fulfill({ headers: cors, json: { items: google.changes[calendar] ?? [] } })
     assert.equal(url.searchParams.getAll('eventTypes').includes('workingLocation'), false)
     return route.fulfill({ headers: cors, json: { items: EVENTS[calendar] } })
   })
@@ -203,6 +205,42 @@ try {
     await page.getByLabel('O que há para fazer').waitFor()
     await page.getByRole('button', { name: 'Fechar' }).click()
 
+    // No dia também: os do dia todo em cima, os outros no seu período, com as notas ao tocar
+    const inDay = async (where) => (await page.locator(`.day ${where} .event`).allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim())
+    await page.getByRole('button', { name: 'Abrir Terça-feira, 29 de dezembro' }).click()
+    await page.locator('.day .event', { hasText: 'Dentista' }).waitFor()
+    assert.deepEqual(await inDay('[data-drop="2026-12-29-0"]'), ['P 08:00 Dentista', 'T 11:00 Formação'])
+    assert.deepEqual(await inDay('[data-drop="2026-12-29-1"]'), ['T até 16:00 Formação', 'E 16:30 Ponto de situação'])
+    await shot('dia')
+    // «Segunda-feira», o nome mais comprido, numa só linha e sem tapar o botão
+    await page.locator('.day').getByRole('button', { name: 'Segunda-feira, 28 de dezembro' }).click()
+    const heading = await page.locator('.day h1').evaluate((h) => {
+      const range = document.createRange()
+      range.selectNodeContents(h.firstChild)
+      return { lines: range.getClientRects().length, right: range.getBoundingClientRect().right, eye: document.querySelector('.day .show-events').getBoundingClientRect().left }
+    })
+    assert.ok(heading.lines === 1 && heading.right <= heading.eye, JSON.stringify(heading))
+    await shot('dia-segunda')
+    await page.locator('.day').getByRole('button', { name: 'Terça-feira, 29 de dezembro' }).click()
+    await page.locator('.day .event', { hasText: 'Dentista' }).click()
+    await page.locator('.event-notes', { hasText: 'radiografias' }).waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await page.locator('.day').getByRole('button', { name: 'Quinta-feira, 31 de dezembro' }).click()
+    await page.locator('.day-events .event', { hasText: 'Férias da Ana' }).waitFor()
+    for (const size of ['aberto', 'alto', 'fechado']) {
+      await fold(size)
+      await shot(`dia-todo-${size}`)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `dia ${size}: sai do ecrã`)
+    }
+    const dayToggle = page.locator('.day .show-events')
+    await dayToggle.click()
+    assert.equal(await page.locator('.event').count(), 0)
+    await shot('dia-escondidos')
+    await dayToggle.click()
+    await page.locator('.day-events .event').waitFor()
+    await page.locator('.day').getByRole('button', { name: 'Quarta-feira, 30 de dezembro' }).click()
+    await tab('Semana').click()
+
     // O botão esconde e volta a mostrar, e a escolha fica
     await toggle.click()
     assert.equal(await page.locator('.event').count(), 0)
@@ -286,6 +324,59 @@ try {
       assert.equal(await page.locator('.toast').count(), 0)
     }
     await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
+
+    // Ao ritmo das tarefas, a app pergunta o que mudou e só volta a ler esse calendário, sem nada a piscar
+    let time = Date.parse('2026-12-30T10:00:00Z')
+    const later = async (seconds) => {
+      time += seconds * 1000
+      google.log = []
+      await page.clock.setFixedTime(new Date(time))
+      await page.evaluate(() => {
+        window.busySeen = false
+        new MutationObserver(() => { window.busySeen ||= !!document.querySelector('.refresh[data-busy]') }).observe(document.body, { subtree: true, childList: true, attributes: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await page.waitForTimeout(400)
+      assert.equal(await page.evaluate(() => window.busySeen), false, 'mostrou que estava a atualizar')
+      assert.equal(await page.locator('.toast, .cal-note').count(), 0)
+      return google.log.sort()
+    }
+    const askedBefore = google.asked.length
+    const summaries = CALENDARS.map((c) => `resumo ${c.id}`).sort()
+    assert.deepEqual(await later(10), [], 'ainda é cedo')
+    assert.deepEqual(await later(30), summaries)
+    EVENTS.casa.push(at('Teatro', '2026-12-31', '20:00', '22:00'))
+    google.changes.casa = [{ id: 'teatro', updated: '2026-12-30T10:01:00Z', status: 'confirmed' }]
+    assert.deepEqual(await later(30), [...summaries, 'tudo casa'])
+    await page.locator('.event', { hasText: 'Teatro' }).waitFor()
+    assert.ok((await stored(page)).events.some((e) => e.title === 'Teatro'))
+    assert.deepEqual(await later(30), summaries, 'a mesma alteração não conta duas vezes')
+    // Apagado
+    EVENTS.casa.pop()
+    google.changes.casa = [{ id: 'teatro', updated: '2026-12-30T10:02:00Z', status: 'cancelled' }]
+    assert.deepEqual(await later(30), [...summaries, 'tudo casa'])
+    await page.locator('.event', { hasText: 'Teatro' }).waitFor({ state: 'detached' })
+    // Um erro do Google não se mostra, e espera-se cinco minutos
+    google.status = 429
+    await later(30)
+    google.status = 200
+    assert.deepEqual(await later(60), [])
+    assert.deepEqual(await later(240), summaries)
+    // De dez em dez minutos lê tudo
+    assert.deepEqual(await later(300), [...summaries, ...CALENDARS.map((c) => `tudo ${c.id}`)].sort())
+    // Sem ninguém tocar em nada, o relógio da app chega
+    if (colorScheme === 'dark') {
+      google.log = []
+      await page.clock.setFixedTime(new Date(time += 31_000))
+      for (let i = 0; i < 330 && google.log.length < summaries.length; i++) await page.waitForTimeout(100)
+      assert.deepEqual(google.log.sort(), summaries)
+    }
+    // Quando a autorização acaba, para, e nunca vai sozinha ao Google
+    assert.deepEqual(await later(3600), [])
+    assert.equal(google.asked.length, askedBefore)
+    google.changes = {}
+    await page.clock.setFixedTime(new Date('2026-12-30T10:00:00Z'))
+
     // Com os compromissos escondidos e sem autorização, não sai para o Google
     await toggle.click()
     await page.reload()
@@ -303,7 +394,7 @@ try {
     await page.clock.setFixedTime(new Date('2026-12-31T10:00:00Z'))
     await page.reload()
     await page.locator('.event', { hasText: 'Cinema' }).waitFor()
-    await page.locator('.cal-note', { hasText: 'Compromissos de 30 dez às 10:00.' }).waitFor()
+    await page.locator('.cal-note', { hasText: /Compromissos de 30 dez às 10:\d\d\./ }).waitFor()
     await shot('antigos')
     await page.locator('.cal-note').click()
     await page.locator('.cal-note', { hasText: 'Sem internet.' }).waitFor()

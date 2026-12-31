@@ -9,7 +9,8 @@ import { useSwipe } from '../lib/useSwipe'
 import { CalendarNote } from './CalendarNote'
 import { Dialog } from './Dialog'
 import { CalendarMark, type OpenEvent } from './Events'
-import { Check, Clock, Flag, Next, Plus, Previous } from './icons'
+import { EventsToggle } from './EventsToggle'
+import { Check, Flag, Next, Plus, Previous } from './icons'
 import { PriorityMark } from './Priority'
 import { TaskRow, type TaskActions } from './TaskRow'
 import { PickDay, TopBar, type TopBarProps } from './TopBar'
@@ -86,10 +87,7 @@ export function MonthPage({ tasks, now, onAdd, calendars, onEvent, onOpen, onTog
             ? <small>Este mês</small>
             : <button onClick={() => onDay(now)}>Voltar a este mês</button>}
         </h1>
-        {calendars.available && (
-          <button className="icon month-events" aria-label="Compromissos do Google Calendar" aria-pressed={!!events}
-            onClick={() => (data ? calendars.show(!calendars.visible) : bar.onSettings())}><Clock /></button>
-        )}
+        <EventsToggle className="icon show-events" calendars={calendars} onSettings={bar.onSettings} />
         <div className="arrows">
           <PickDay day={day} onDay={onDay} />
           <button className="icon" aria-label="Mês anterior" onClick={() => onDay(addMonths(day, -1))}><Previous /></button>

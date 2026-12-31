@@ -3,9 +3,9 @@
 .month-page .week-title { gap: .6rem; }
 .month-page .week-title h1 { flex: 1; }
 .month-page .week-title h1::first-letter { text-transform: uppercase; }
-.month-events { flex: none; width: 2.5rem; height: 2.5rem; color: var(--soft); background: var(--glass); box-shadow: var(--top), var(--raise); }
-.month-events svg { width: 1.2rem; }
-.month-events[aria-pressed='true'], .month-events[aria-pressed='true']:hover { color: #fff; background: linear-gradient(var(--accent-top), var(--accent)); box-shadow: inset 0 1px 0 #ffffff45, 0 1px 3px #0003; }
+.show-events { flex: none; width: 2.5rem; height: 2.5rem; color: var(--soft); background: var(--glass); box-shadow: var(--top), var(--raise); }
+.show-events svg { width: 1.2rem; }
+.show-events[aria-pressed='true'], .show-events[aria-pressed='true']:hover { color: #fff; background: linear-gradient(var(--accent-top), var(--accent)); box-shadow: inset 0 1px 0 #ffffff45, 0 1px 3px #0003; }
 .month-grid {
   --line-h: .9375rem; --min: 4.6rem;
   flex: 1 0 auto; display: grid; grid-template: 1.5rem repeat(var(--weeks), minmax(var(--min), 1fr)) / repeat(7, minmax(0, 1fr));
