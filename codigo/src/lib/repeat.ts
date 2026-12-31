@@ -1,4 +1,5 @@
-import { addDays, isDay, weekday, type Day } from './days'
+import { addDays, isDay, type Day } from './days'
+import { isOff } from './holidays'
 import { addMonths } from './month'
 import {
   changeTask, createTask, currentSlot, endOf, isStarted, lastStart, place, setAccumulate, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
@@ -19,15 +20,15 @@ export const REPEAT_NAMES: Record<Repeat['every'], string> = {
   year: 'Todos os anos',
 }
 /** A maior distância entre duas repetições seguidas, em dias. */
-const GAP: Record<Repeat['every'], number> = { day: 1, workday: 3, week: 7, fortnight: 14, month: 31, year: 366 }
-/** O mais que uma tarefa pode durar, com os fins de semana que salta. */
-const LONGEST = 45
+const GAP: Record<Repeat['every'], number> = { day: 1, workday: 7, week: 7, fortnight: 14, month: 31, year: 366 }
+/** O mais que uma tarefa pode durar, com os fins de semana e feriados que salta. */
+const LONGEST = 60
 
 const daysBetween = (a: Day, b: Day) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 const max = (a: Day, b: Day) => (a > b ? a : b)
 const min = (a: Day, b: Day) => (a < b ? a : b)
 
-/** Os dias em que a série calha, de `from` a `to`. O primeiro conta sempre, mesmo ao fim de semana. */
+/** Os dias em que a série calha, de `from` a `to`. O primeiro conta sempre, mesmo ao fim de semana ou num feriado. */
 export function datesOf({ every, until }: Repeat, first: Day, from: Day, to: Day): Day[] {
   const start = max(first, from)
   const end = until ? min(until, to) : to
@@ -43,7 +44,7 @@ export function datesOf({ every, until }: Repeat, first: Day, from: Day, to: Day
   }
   const step = every === 'week' ? 7 : every === 'fortnight' ? 14 : 1
   let day = addDays(first, Math.ceil(daysBetween(first, start) / step) * step)
-  for (; day <= end; day = addDays(day, step)) if (every !== 'workday' || weekday(day) < 5 || day === first) days.push(day)
+  for (; day <= end; day = addDays(day, step)) if (every !== 'workday' || !isOff(day) || day === first) days.push(day)
   return days
 }
 

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { eventsBetween, piecesOn, timeRange, type Piece } from '../lib/calendar'
 import { dayNumber, isWeekend, longDate, monthName, weekdayShort, type Day } from '../lib/days'
+import { isOff } from '../lib/holidays'
 import { addMonths, daysOf, endOfMonth, fit, monthRange, startOfMonth, tasksByDay, type MonthItem } from '../lib/month'
 import { HALF_NAMES, type PlacedTask, type Slot } from '../lib/tasks'
 import type { Calendars } from '../lib/useCalendars'
@@ -111,7 +112,7 @@ export function MonthPage({ tasks, now, onAdd, calendars, onEvent, onOpen, onTog
           ].filter(Boolean).join(', ')
           return (
             <div key={d} className="month-day" data-day={d} data-today={d === now || undefined} data-chosen={d === day || undefined}
-              data-weekend={isWeekend(d) || undefined} data-other={startOfMonth(d) !== startOfMonth(day) || undefined}>
+              data-weekend={isOff(d) || undefined} data-other={startOfMonth(d) !== startOfMonth(day) || undefined}>
               <button className="month-open" aria-label={`${longDate(d)}${summary && `: ${summary}`}`} aria-current={d === day ? 'date' : undefined}
                 onClick={() => {
                   onDay(d)

@@ -20,6 +20,7 @@ test('dias em que calha', () => {
     datesOf(rule(every, until), first, from, to).map((d) => d.slice(2))
   expect(list('day', '2026-12-30', '2026-12-01', '2027-01-01')).toEqual(['26-12-30', '26-12-31', '27-01-01'])
   expect(list('workday', '2027-01-01', '2027-01-01', '2027-01-05')).toEqual(['27-01-01', '27-01-04', '27-01-05'])
+  expect(list('workday', '2026-12-30', '2026-12-30', '2027-01-04')).toEqual(['26-12-30', '26-12-31', '27-01-04'])
   expect(list('workday', '2027-01-02', '2027-01-01', '2027-01-04')).toEqual(['27-01-02', '27-01-04'])
   expect(list('week', '2026-12-30', '2027-03-01', '2027-03-20')).toEqual(['27-03-03', '27-03-10', '27-03-17'])
   expect(list('fortnight', '2026-12-30', '2027-01-01', '2027-01-31')).toEqual(['27-01-13', '27-01-27'])
@@ -109,8 +110,11 @@ test('ao desligar o modo, o que avançou fica no último bloco em que esteve', (
   expect(start(monday, '2026-12-31', 14)).toBe('12-31m')
   expect(start(monday, '2026-12-31', 10)).toBe('12-30t')
   // Segunda de manhã e ao fim de semana, o anterior é sexta à tarde
-  expect(start(monday, '2027-01-04', 10)).toBe('01-01t')
-  expect(start(monday, '2027-01-02', 15)).toBe('01-01t')
+  expect(start(monday, '2027-01-11', 10)).toBe('01-08t')
+  expect(start(monday, '2027-01-09', 15)).toBe('01-08t')
+  // Com o feriado de sexta, é quinta à tarde
+  expect(start(monday, '2027-01-04', 10)).toBe('12-31t')
+  expect(start(monday, '2027-01-01', 15)).toBe('12-31t')
   // Dois blocos: recua só um
   expect(start(task('b', '2026-12-28', 0, 2), '2026-12-31', 14)).toBe('12-30t')
   // Marcada para sábado, não recua para antes do que estava

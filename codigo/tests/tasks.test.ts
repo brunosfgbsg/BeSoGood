@@ -2,8 +2,9 @@ import { expect, test } from 'vitest'
 import { nextVersion } from '../scripts/bump.mjs'
 import { parse, serialize } from '../src/lib/backup'
 import { addDays, isDay, weekday } from '../src/lib/days'
+import { easter, isHoliday } from '../src/lib/holidays'
 import {
-  accumulates, changeTask, deadlineFor, tellingDeadline, completion, currentSlot, isTask, missed, place, planned, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
+  accumulates, advances, changeTask, deadlineFor, tellingDeadline, completion, currentSlot, isTask, missed, place, planned, setAccumulate, createTask, durationLabel, endOf, endsAfterDeadline, entriesAt, isOverdue, mergeTasks,
   slotsOf, startFor, statusOf, workedSlot, type Draft, type Half,
 } from '../src/lib/tasks'
 
@@ -60,7 +61,12 @@ test('ao pôr num bloco, a data limite é por defeito o dia em que ele acaba', (
   expect(put({ ...free, deadline: '2027-01-15' }, at('2027-01-05', 1)).deadline).toBe('2027-01-15')
   // O avanço do modo acumular não lhe mexe
   const carried = place(placed, '2026-12-31', 10, true)
-  expect([carried.deadline, tellingDeadline(carried), statusOf(carried, '2026-12-31', 10)]).toEqual(['2026-12-30', '2026-12-30', 'late'])
+  expect([carried.deadline, tellingDeadline(carried), statusOf(carried, '2026-12-31', 10)]).toEqual(['2026-12-30', null, 'now'])
+  // Só a escolhida à mão a põe a vermelho
+  const picked = place({ ...placed, deadlineAuto: false }, '2026-12-31', 10, true)
+  expect([tellingDeadline(picked), statusOf(picked, '2026-12-31', 10)]).toEqual(['2026-12-30', 'late'])
+  // Sem acumular, a data do bloco continua a contar
+  expect(statusOf(place(placed, '2026-12-31', 10, false), '2026-12-31', 10)).toBe('late')
 })
 
 test('avisa quando acaba depois da data limite', () => {
@@ -179,10 +185,14 @@ test('acumular: a tarefa avança só até a última parte ficar no bloco atual',
   expect(see('2026-12-28', 1, 3, '2026-12-29', 23)).toBe('28t 29m 29t')
   expect(see('2026-12-28', 1, 3, '2026-12-30', 0)).toBe('29m 29t 30m')
   // Sexta à tarde: no sábado já está na segunda, e as outras partes ficam na sexta
-  expect(see('2027-01-01', 1, 1, '2027-01-01', 23)).toBe('01t')
-  expect(see('2027-01-01', 1, 1, '2027-01-02', 0)).toBe('04m')
-  expect(see('2027-01-01', 0, 2, '2027-01-02', 0)).toBe('01t 04m')
-  expect(see('2027-01-01', 0, 2, '2027-01-04', 13)).toBe('04m 04t')
+  expect(see('2027-01-08', 1, 1, '2027-01-08', 23)).toBe('08t')
+  expect(see('2027-01-08', 1, 1, '2027-01-09', 0)).toBe('11m')
+  expect(see('2027-01-08', 0, 2, '2027-01-09', 0)).toBe('08t 11m')
+  expect(see('2027-01-08', 0, 2, '2027-01-11', 13)).toBe('11m 11t')
+  // Na véspera de feriado, à meia-noite passa para o dia útil seguinte
+  expect(see('2026-12-31', 1, 1, '2026-12-31', 23)).toBe('31t')
+  expect(see('2026-12-31', 1, 1, '2027-01-01', 0)).toBe('04m')
+  expect(see('2026-12-31', 0, 2, '2027-01-01', 0)).toBe('31t 04m')
   // Marcada para o fim de semana
   expect(see('2027-01-02', 1, 1, '2027-01-02', 20)).toBe('02t')
   expect(see('2027-01-02', 1, 1, '2027-01-03', 0)).toBe('04m')
@@ -234,7 +244,7 @@ test('concluída a acumular, fica no bloco em que foi concluída, mesmo ao desli
   }
   expect([['2026-12-30', 8], ['2026-12-30', 13], ['2026-12-30', 14], ['2027-01-02', 10], ['2027-01-04', 7]]
     .map(([day, hour]) => workedSlot(day as string, hour as number)))
-    .toEqual([at('2026-12-29', 1), at('2026-12-30', 0), at('2026-12-30', 1), at('2027-01-02', 0), at('2027-01-01', 1)])
+    .toEqual([at('2026-12-29', 1), at('2026-12-30', 0), at('2026-12-30', 1), at('2027-01-02', 0), at('2026-12-31', 1)])
 })
 
 test('concluída sem acumular, fica no bloco que já passou, e continua lá ao voltar a ligar', () => {
@@ -245,7 +255,7 @@ test('concluída sem acumular, fica no bloco que já passou, e continua lá ao v
   }
   expect(done(at('2027-01-01', 1))).toEqual([at('2027-01-01', 1), at('2027-01-01', 1)])
   // Com vários blocos, no último
-  expect(done(at('2026-12-31', 1), 2)[0]).toEqual(at('2027-01-01', 0))
+  expect(done(at('2026-12-30', 1), 2)[0]).toEqual(at('2026-12-31', 0))
   // Por acabar, futura ou sem bloco: a esta hora
   for (const start of [at('2027-01-04', 0), at('2027-01-06', 0), null]) expect(done(start)[0]).toEqual(at('2027-01-04', 0))
 })
@@ -266,4 +276,28 @@ test('no mesmo meio dia, a prioridade decide a ordem', () => {
   const urgent = createTask(draft({ start, priority: 3 }), 2)
   expect(entriesAt([normal, urgent], start).map((e) => e.task)).toEqual([urgent, normal])
   expect(isTask({ ...urgent, priority: 4 })).toBe(false)
+})
+
+test('feriados nacionais e os de Santa Maria da Feira e Aveiro', () => {
+  expect([2024, 2025, 2026, 2027, 2038].map(easter)).toEqual(['2024-03-31', '2025-04-20', '2026-04-05', '2027-03-28', '2038-04-25'])
+  const all = Array.from({ length: 365 }, (_, i) => addDays('2027-01-01', i)).filter(isHoliday).map((d) => d.slice(5))
+  expect(all).toEqual(['01-01', '01-20', '03-26', '03-28', '04-25', '05-01', '05-12', '05-27', '06-10', '08-15', '10-05', '11-01', '12-01', '12-08', '12-25'])
+})
+
+test('uma tarefa longa salta os feriados, exceto aquele em que foi posta', () => {
+  expect(text(3, '2026-12-31', 0)).toBe('31m 31t 04m')
+  expect(text(3, '2027-01-01', 0)).toBe('01m 01t 04m')
+  expect(text(4, '2026-12-07', 0)).toBe('07m 07t 09m 09t')
+  expect(startFor(2, 2, at('2027-01-04', 0))).toEqual(at('2026-12-31', 1))
+  // Com um feriado pelo meio, a data limite posta pela app acompanha o fim do bloco
+  const long = createTask(draft({ start: at('2026-12-31', 0), halves: 4, deadline: '2027-01-01', deadlineAuto: true }))
+  expect(place(long, '2026-12-31', 10, true).deadline).toBe('2027-01-04')
+  expect(place({ ...long, deadlineAuto: false }, '2026-12-31', 10, true).deadline).toBe('2027-01-01')
+})
+
+test('a acumular, um bloco que já passou não aceita tarefas por concluir', () => {
+  const go = (day: string, half: Half, halves = 1, hour = 15, on = true) => advances({ start: at(day, half), halves }, '2026-12-31', hour, on)
+  expect([go('2026-12-31', 0), go('2026-12-30', 1), go('2026-12-30', 1, 2)]).toEqual([true, true, true])
+  expect([go('2026-12-31', 1), go('2026-12-31', 1, 1, 20), go('2026-12-30', 1, 3), go('2027-01-01', 0)]).toEqual([false, false, false, false])
+  expect(go('2026-12-30', 1, 1, 15, false)).toBe(false)
 })

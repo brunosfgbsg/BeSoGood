@@ -1,4 +1,5 @@
 import { addDays, isDay, isWeekend, startOfWeek, type Day } from './days'
+import { isOff } from './holidays'
 
 /** 0 = manhã (09-13), 1 = tarde (14-18). */
 export type Half = 0 | 1
@@ -61,7 +62,7 @@ export function durationLabel(halves: number): string {
 }
 
 /**
- * Meios dias que a tarefa ocupa, seguidos. Salta os fins de semana,
+ * Meios dias que a tarefa ocupa, seguidos. Salta os fins de semana e os feriados,
  * exceto aquele em que a própria tarefa foi marcada para começar.
  */
 export function slotsOf(task: Pick<Task, 'start' | 'halves'>): Slot[] {
@@ -71,8 +72,8 @@ export function slotsOf(task: Pick<Task, 'start' | 'halves'>): Slot[] {
   let day = first
   let half = firstHalf
   while (slots.length < task.halves) {
-    const chosenWeekend = isWeekend(first) && startOfWeek(day) === startOfWeek(first)
-    if (!isWeekend(day) || chosenWeekend) slots.push({ day, half })
+    const chosen = day === first || (isWeekend(first) && isWeekend(day) && startOfWeek(day) === startOfWeek(first))
+    if (!isOff(day) || chosen) slots.push({ day, half })
     if (half === 0) half = 1
     else {
       half = 0
@@ -97,27 +98,28 @@ export function deadlineFor(
   return end ? { deadline: end.day, deadlineAuto: true } : { deadline: null, deadlineAuto: undefined }
 }
 
-/** A data limite, se disser alguma coisa que o bloco ainda não diga. */
-export const tellingDeadline = (task: Task): Day | null =>
-  task.deadlineAuto && endOf(task)?.day === task.deadline ? null : task.deadline
+/** A data limite, se disser alguma coisa que o bloco (ou o «Desde», se avançou) ainda não diga. */
+export const tellingDeadline = (task: PlacedTask): Day | null =>
+  task.deadlineAuto && (task.carriedFrom || endOf(task)?.day === task.deadline) ? null : task.deadline
 
 /** Onde a tarefa tem de começar para a parte `part` ficar em `target`. */
 export function startFor(halves: number, part: number, target: Slot): Slot {
   let start = target
-  // Dois meios dias por dia, e folga para os fins de semana que se saltam.
-  for (let i = 0; i < part * 3 + 6; i++) {
+  // Dois meios dias por dia, e folga para os fins de semana e feriados que se saltam.
+  for (let i = 0; i < part * 3 + 14; i++) {
     const landed = slotsOf({ start, halves })[part - 1]
-    // Largada num dia útil, não puxa o início para dentro do fim de semana.
-    const allowed = isWeekend(target.day) || !isWeekend(start.day)
+    // Largada num dia útil, não puxa o início para dentro do fim de semana ou de um feriado.
+    const allowed = isOff(target.day) || !isOff(start.day)
     if (allowed && landed.day === target.day && landed.half === target.half) return start
     start = start.half === 1 ? { day: start.day, half: 0 } : { day: addDays(start.day, -1), half: 1 }
   }
   return target
 }
 
-export function endsAfterDeadline(task: Pick<Task, 'start' | 'halves' | 'deadline'>): boolean {
+/** Só conta a data limite escolhida à mão: a que a app põe é a do próprio bloco. */
+export function endsAfterDeadline(task: Pick<Task, 'start' | 'halves' | 'deadline' | 'deadlineAuto'>): boolean {
   const end = endOf(task)
-  return !!end && !!task.deadline && end.day > task.deadline
+  return !task.deadlineAuto && !!end && !!task.deadline && end.day > task.deadline
 }
 
 /** O dia planeado (ou, sem ele, a data limite) já passou e ainda não está feita. */
@@ -141,7 +143,8 @@ export const isStarted = (slot: Slot, day: Day, hour: number) => hasPassed(slot,
 export function statusOf(task: PlacedTask, day: Day, hour: number): Status {
   if (task.done) return 'done'
   // Com data limite, é ela que conta; sem ela, conta o fim do bloco planeado.
-  if (task.deadline && task.deadline < day) return 'late'
+  // Numa que avançou, só conta a escolhida à mão: a que a app pôs era a do bloco de onde veio.
+  if (task.deadline && task.deadline < day && !(task.carriedFrom && task.deadlineAuto)) return 'late'
   const end = endOf(task)
   if (!task.start || !end) return 'unplanned'
   const passed = (slot: Slot, hours: readonly [number, number]) => hasPassed(slot, hours, day, hour)
@@ -186,11 +189,11 @@ export function isMissed(task: PlacedTask, day: Day, hour: number): boolean {
   return !!task.carriedFrom || (!!task.deadline && task.deadline < day) || (!!end && hasPassed(end, ENDS, day, hour))
 }
 
-/** «Por fazer»: o que ficou para trás. */
+/** «Em atraso»: o que ficou para trás. */
 export const missed = (tasks: PlacedTask[], day: Day, hour: number) =>
   tasks.filter((t) => !t.agendaOnly && isMissed(t, day, hour)).sort(byDeadline)
 
-/** «Planeadas»: tudo o que falta fazer, com ou sem bloco. De cada série, além da falhada, só a próxima vez. */
+/** «Em aberto»: tudo o que falta fazer, com ou sem bloco. De cada série, além da falhada, só a próxima vez. */
 export function planned(tasks: PlacedTask[], day: Day, hour: number): PlacedTask[] {
   const next = new Map<string, PlacedTask>()
   const list = tasks.filter((t) => !t.agendaOnly && !t.deleted && !t.done)
@@ -219,11 +222,17 @@ export type PlacedTask = Task & {
   agendaOnly?: boolean
 }
 
-/** O bloco útil para onde se avança: a manhã até às 13:00 e a tarde até à meia-noite. Ao fim de semana, é a manhã de segunda. */
+/** O bloco útil para onde se avança: a manhã até às 13:00 e a tarde até à meia-noite. Ao fim de semana e nos feriados, é a manhã do dia útil seguinte. */
 export function currentSlot(day: Day, hour: number): Slot {
-  if (!isWeekend(day)) return { day, half: hour < ENDS[0] ? 0 : 1 }
-  while (isWeekend(day)) day = addDays(day, 1)
+  if (!isOff(day)) return { day, half: hour < ENDS[0] ? 0 : 1 }
+  while (isOff(day)) day = addDays(day, 1)
   return { day, half: 0 }
+}
+
+/** Neste bloco, uma tarefa por concluir avançaria logo? Só a acumular; a que acaba hoje à tarde ainda espera pela meia-noite. */
+export function advances(task: Pick<Task, 'start' | 'halves'>, day: Day, hour: number, accumulate: boolean): boolean {
+  const end = endOf(task)
+  return accumulate && !!end && hasPassed(end, ENDS, day, hour) && !(end.day === day && end.half === 1)
 }
 
 /**
@@ -237,8 +246,10 @@ export function place(task: PlacedTask, day: Day, hour: number, accumulate: bool
   if (task.deleted) return task
   if (task.done) return task.doneIn ? { ...task, start: task.doneIn } : task
   const end = endOf(task)
+  // A data que a app pôs é sempre a do bloco, mesmo que um feriado entretanto o tenha feito acabar mais tarde.
+  if (end && task.deadlineAuto && !task.chosen && task.deadline !== end.day) task = { ...task, deadline: end.day }
   if (!accumulate || !end || task.agendaOnly || !hasPassed(end, ENDS, day, hour)) return task
-  if (end.day === day && end.half === 1) return { ...task, waiting: true }
+  if (!advances(task, day, hour, accumulate)) return { ...task, waiting: true }
   return { ...task, start: startFor(task.halves, task.halves, currentSlot(day, hour)), carriedFrom: task.start!, since: task.chosen ?? end }
 }
 
@@ -249,7 +260,7 @@ export function lastStart(task: PlacedTask, day: Day, hour: number): Slot | null
   let before: Slot = { day: today, half: 0 }
   if (half === 0) {
     before = { day: addDays(today, -1), half: 1 }
-    while (isWeekend(before.day)) before.day = addDays(before.day, -1)
+    while (isOff(before.day)) before.day = addDays(before.day, -1)
   }
   const planned = endOf({ start: task.carriedFrom, halves: task.halves })
   return slotKey({ start: before }) <= slotKey({ start: planned }) ? task.carriedFrom : startFor(task.halves, task.halves, before)
@@ -260,7 +271,7 @@ export function workedSlot(day: Day, hour: number): Slot {
   if (hour >= STARTS[1]) return { day, half: 1 }
   if (hour >= STARTS[0]) return { day, half: 0 }
   let before = addDays(day, -1)
-  while (isWeekend(before)) before = addDays(before, -1)
+  while (isOff(before)) before = addDays(before, -1)
   return { day: before, half: 1 }
 }
 

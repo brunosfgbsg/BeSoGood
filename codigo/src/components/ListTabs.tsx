@@ -3,7 +3,7 @@ import type { PlacedTask } from '../lib/tasks'
 export type ListName = 'missed' | 'planned' | 'done'
 export type Lists = Record<ListName, PlacedTask[]>
 
-const NAMES: Record<ListName, string> = { missed: 'Por fazer', planned: 'Planeadas', done: 'Concluídas' }
+const NAMES: Record<ListName, string> = { missed: 'Em atraso', planned: 'Em aberto', done: 'Concluídas' }
 export const EMPTY: Record<ListName, string> = {
   missed: 'Nada ficou para trás.',
   planned: 'Escreve aqui o que tens para fazer e escolhe o bloco mais tarde.',

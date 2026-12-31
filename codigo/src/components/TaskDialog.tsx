@@ -17,6 +17,8 @@ interface Props {
   copy: Draft | null
   start: Slot | null
   suggestedDay: Day
+  /** A acumular, um bloco que já passou: a tarefa sairia logo de lá. */
+  passed: (start: Slot, halves: number) => boolean
   onClose: () => void
   /** `done` só vem quando se conclui ou reabre a tarefa. */
   onSave: (draft: Draft, scope: Scope, done?: boolean) => Promise<void>
@@ -65,7 +67,7 @@ const DateChip = ({ label, value, text, onChange, clearLabel, onClear }: DateChi
 )
 
 export function TaskDialog({
-  task, copy, start: initial, suggestedDay, onClose, onSave, onLeave, onDelete, onDuplicate,
+  task, copy, start: initial, suggestedDay, passed, onClose, onSave, onLeave, onDelete, onDuplicate,
 }: Props) {
   const from = task ?? copy
   const [title, setTitle] = useState(from?.title ?? '')
@@ -81,6 +83,9 @@ export function TaskDialog({
     // Numa concluída, o que muda é onde ficou feita.
     if (!task?.done) setLimit(deadlineFor({ ...limit, halves }, start))
   }
+  /** Ao escolher um dia: se a manhã já passou e a tarde não, fica à tarde. */
+  const chooseDay = (day: Day, half: Half) =>
+    chooseStart({ day, half: half === 0 && passed({ day, half }, halves) && !passed({ day, half: 1 }, halves) ? 1 : half })
   const chooseHalves = (halves: number) => {
     setHalves(halves)
     // Se avançou sozinha, o bloco gravado continua a ser o de onde veio.
@@ -92,7 +97,9 @@ export function TaskDialog({
   const [asking, setAsking] = useState<'save' | 'delete' | null>(null)
   const [saving, setSaving] = useState(false)
   const end = endOf({ start, halves })
-  const late = endsAfterDeadline({ start, halves, deadline })
+  const late = endsAfterDeadline({ start, halves, ...limit })
+  // Uma tarefa que já existe não muda para um bloco passado. As concluídas podem.
+  const refused = !!task && !task.done && !!start && (start.day !== initial?.day || start.half !== initial.half) && passed(start, halves)
 
   const draft = fields({ title: title.trim(), notes: notes.trim(), ...limit, start, halves, priority, repeat })
   const before = task && fields({ ...task, repeat: task.rule })
@@ -101,7 +108,7 @@ export function TaskDialog({
   const ruleChanged = repeats && !same(before!.repeat, draft.repeat) && !!draft.start
 
   const save = async (done?: boolean, scope?: Scope) => {
-    if (!draft.title || saving) return
+    if (!draft.title || saving || refused) return
     if (repeats && !scope && done === undefined && !ruleChanged) {
       if (same(before, draft)) onClose()
       else setAsking('save')
@@ -116,6 +123,8 @@ export function TaskDialog({
   const leave = async () => {
     if (saving) return
     if (asking === 'delete') return onClose()
+    // Fica aberta, com o aviso à vista.
+    if (refused) return
     // Uma tarefa que já existe não fica sem título.
     const kept = { ...draft, title: draft.title || (task?.title ?? '') }
     if (!kept.title) {
@@ -150,7 +159,7 @@ export function TaskDialog({
         <div className="line">
           <DateChip label="Dia em que a faço" value={start?.day ?? null}
             text={start ? `${weekdayShort(start.day)}, ${chipDate(start.day)}` : 'Sem bloco'}
-            onChange={(day) => chooseStart({ day, half: start?.half ?? initial?.half ?? 0 })}
+            onChange={(day) => chooseDay(day, start?.half ?? initial?.half ?? 0)}
             clearLabel="Deixar sem bloco" onClear={() => chooseStart(null)} />
           {start ? (
             <div className="segments">
@@ -162,7 +171,7 @@ export function TaskDialog({
               ))}
             </div>
           ) : (
-            <button type="button" className="chip" onClick={() => chooseStart(initial ?? { day: suggestedDay, half: 0 })}>
+            <button type="button" className="chip" onClick={() => (initial ? chooseStart(initial) : chooseDay(suggestedDay, 0))}>
               {weekdayShort(suggestedDay)}, {chipDate(suggestedDay)}
             </button>
           )}
@@ -207,7 +216,10 @@ export function TaskDialog({
             Avançou de {weekdayShort(task.since.day)}, {chipDate(task.since.day)}, {HALF_NAMES[task.since.half].toLowerCase()}.
           </p>
         )}
-        {end && !task?.done && (halves > 1 || late) && (
+        {refused && (
+          <p className="ends" data-late role="alert">Esse bloco já passou. Com o modo acumular ligado, a tarefa não pode ir para lá.</p>
+        )}
+        {end && !refused && !task?.done && (halves > 1 || late) && (
           <p className="ends" data-late={late || undefined}>
             Acaba {weekdayShort(end.day)}, {chipDate(end.day)}, {end.half === 0 ? 'de manhã' : 'à tarde'}.
             {late && ' Passa da data limite.'}
@@ -237,12 +249,12 @@ export function TaskDialog({
                   onClick={() => (repeats && !task.done ? setAsking('delete') : onDelete(task, 'one'))}><Trash /></button>
                 <button type="button" className="quiet-icon" aria-label="Duplicar" disabled={!draft.title}
                   onClick={() => onDuplicate({ ...draft, repeat: null })}><Copy /></button>
-                <button type="button" className="complete" disabled={!draft.title || saving} onClick={() => void save(!task.done)}>
+                <button type="button" className="complete" disabled={!draft.title || saving || refused} onClick={() => void save(!task.done)}>
                   <Check /> {task.done ? 'Reabrir' : 'Concluir'}
                 </button>
               </>
             )}
-            <button className="primary" disabled={!draft.title || saving}>{copy ? 'Guardar cópia' : 'Guardar'}</button>
+            <button className="primary" disabled={!draft.title || saving || refused}>{copy ? 'Guardar cópia' : 'Guardar'}</button>
           </div>
         )}
       </form>

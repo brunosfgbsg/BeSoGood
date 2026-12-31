@@ -1,6 +1,7 @@
 import {
-  addDays, dayNumber, isWeekend, longDate, startOfWeek, weekdayName, weekdayShort, type Day,
+  addDays, dayNumber, longDate, startOfWeek, weekdayName, weekdayShort, type Day,
 } from '../lib/days'
+import { isOff } from '../lib/holidays'
 import { entriesAt, HALF_HOURS, HALF_NAMES, overdue, type Half, type Slot, type Task } from '../lib/tasks'
 import type { Dragging } from '../lib/useDrag'
 import { useSwipe } from '../lib/useSwipe'
@@ -38,7 +39,7 @@ export function DayPage({
       <header>
         <TopBar view="day" day={day} onDay={onDay} {...bar} />
         <div className="date">
-          <span className="number" data-weekend={isWeekend(day) || undefined}>{dayNumber(day)}</span>
+          <span className="number" data-weekend={isOff(day) || undefined}>{dayNumber(day)}</span>
           <h1>
             {weekdayName(day)}
             {day === now ? <small>Hoje</small> : <button onClick={() => onDay(now)}>Voltar a hoje</button>}
@@ -56,7 +57,7 @@ export function DayPage({
               aria-label={longDate(d)}
               aria-current={d === day ? 'date' : undefined}
               data-today={d === now || undefined}
-              data-weekend={isWeekend(d) || undefined}
+              data-weekend={isOff(d) || undefined}
               onClick={() => onDay(d)}
             >
               {d === now ? 'hoje' : weekdayShort(d)}

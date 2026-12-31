@@ -121,6 +121,49 @@ try {
     assert.equal(await block(page, cell(page, ...to), finished).getAttribute('data-status'), 'done')
   }
 
+  // A acumular, uma por concluir não vai para um bloco que já passou, e nada se grava
+  await page.getByRole('button', { name: 'Definições' }).click()
+  await page.getByRole('switch', { name: 'Acumular para o presente' }).click()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  const stored = () => page.evaluate(() => new Promise((resolve) => {
+    const open = indexedDB.open('agenda-tarefas')
+    open.onsuccess = () => {
+      const db = open.result
+      const all = db.transaction([...db.objectStoreNames]).objectStore('tasks').getAll()
+      all.onsuccess = () => { db.close(); resolve(JSON.stringify(all.result)) }
+    }
+  }))
+  const before = await stored()
+  assert.ok(before.includes('Ligar'))
+  await drag(block(page, cell(page, '29', 0), 'Ligar'), cell(page, '28', 1))
+  await page.getByText('Não dá para mover para um bloco que já passou').waitFor()
+  if (shots) await page.screenshot({ path: `${shots}/w-recusada.png` })
+  assert.equal(await page.getByRole('button', { name: 'Anular' }).count(), 0)
+  await block(page, cell(page, '29', 0), 'Ligar').click()
+  await page.getByLabel('Dia em que a faço').fill('2026-12-28')
+  await page.getByText('Esse bloco já passou.').waitFor()
+  if (shots) await page.screenshot({ path: `${shots}/w-recusada-janela.png` })
+  assert.ok(await page.getByRole('button', { name: 'Guardar' }).isDisabled())
+  assert.ok(await page.getByRole('button', { name: 'Concluir' }).isDisabled())
+  await page.mouse.click(5, 5)
+  await page.getByText('Esse bloco já passou.').waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  assert.equal(await stored(), before)
+  // Às 15:00, escolher hoje dá a tarde
+  await page.clock.setFixedTime(new Date('2026-12-29T15:00:00Z'))
+  await page.reload()
+  await tray.getByRole('button', { name: /^Em aberto/ }).click()
+  await block(page, tray, 'Arrumar').click()
+  await page.getByRole('button', { name: 'Menos meio dia' }).click()
+  await page.getByLabel('Dia em que a faço').fill('2026-12-29')
+  assert.ok(await page.getByRole('radio', { name: /Tarde/ }).isChecked())
+  await page.getByRole('radio', { name: /Manhã/ }).check({ force: true })
+  await page.getByText('Esse bloco já passou.').waitFor()
+  await page.getByRole('button', { name: 'Fechar' }).click()
+  // Os feriados têm a cor do fim de semana
+  assert.equal(await page.getByRole('group', { name: 'Sexta-feira, 1 de janeiro' }).getAttribute('data-weekend'), 'true')
+  await page.clock.setFixedTime(new Date('2026-12-29T10:00:00Z'))
+
   // Reabre na semana, e os dias abrem a página do dia
   await page.reload()
   await page.getByRole('button', { name: 'Semana seguinte' }).click()

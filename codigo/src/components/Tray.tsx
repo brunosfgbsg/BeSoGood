@@ -15,7 +15,7 @@ export const zoneOf = ({ day, half }: Slot) => `${day}-${half}`
 export const movedText = (start: Slot | null) =>
   start
     ? `Passou para ${longDate(start.day).toLowerCase()}, ${HALF_NAMES[start.half].toLowerCase()}`
-    : 'Ficou sem bloco, em «Planeadas»'
+    : 'Ficou sem bloco, na lista «Em aberto»'
 
 /** O que acontece ao largar a parte `part` de uma tarefa numa zona. A parte 0 é a tarefa inteira, vinda de uma lista. */
 export function drop(tasks: PlacedTask[], onMove: Move, dragged: Task, part: number, zone: string) {

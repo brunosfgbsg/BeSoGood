@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { eventsBetween, inHalf, piecesOn } from '../lib/calendar'
-import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
+import { addDays, dayNumber, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
+import { isOff } from '../lib/holidays'
 import {
   durationLabel, isDoneBlock, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES, tellingDeadline,
   type Entry, type Half, type PlacedTask, type Slot, type Status, type Task,
@@ -136,7 +137,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
               && !pieces.some((p) => !p.all)
             return (
               <div key={d} className="wday" role="group" aria-label={longDate(d)}
-                data-today={d === now || undefined} data-chosen={d === day || undefined} data-weekend={isWeekend(d) || undefined}>
+                data-today={d === now || undefined} data-chosen={d === day || undefined} data-weekend={isOff(d) || undefined}>
                 <button className="wday-name" aria-label={`Abrir ${longDate(d)}`}
                   onClick={() => {
                     onDay(d)

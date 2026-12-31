@@ -72,7 +72,7 @@ try {
     const list = (name) => page.locator('.list-page').getByRole('button', { name })
     assert.deepEqual(await names(), ['Rever o relatório anual'])
     await shot('por-fazer')
-    await list(/^Planeadas/).click()
+    await list(/^Em aberto/).click()
     assert.deepEqual(await names(), ['Renovar o seguro', 'Rever o relatório anual', 'Orçamento da obra', 'Visita à obra'])
     assert.deepEqual(await page.locator('.list-page .slot-mark[data-free]').allTextContents(), ['Sem bloco'])
     await shot('tarefas')
@@ -242,7 +242,7 @@ try {
     await page.getByLabel('O que há para fazer').fill('Comprar tinta')
     await shot('nova-sem-bloco')
     await page.getByRole('button', { name: 'Guardar' }).click()
-    await page.getByText('Guardada sem bloco, em «Planeadas»').waitFor()
+    await page.getByText('Guardada sem bloco, na lista «Em aberto»').waitFor()
     const paint = page.locator('.list-page .body', { hasText: 'Comprar tinta' })
     const lift = async (to, name) => {
       const box = await paint.boundingBox()
@@ -322,7 +322,7 @@ try {
   await page.getByRole('button', { name: 'Voltar a esta semana' }).click()
   // Da lista ao lado para o dia
   await page.getByRole('button', { name: 'Dia', exact: true }).click()
-  await page.locator('.list-page').getByRole('button', { name: /^Planeadas/ }).click()
+  await page.locator('.list-page').getByRole('button', { name: /^Em aberto/ }).click()
   const row = page.locator('.list-page .body', { hasText: 'Visita' })
   assert.match(await row.textContent(), /31 dez/)
   await drag(row, page.locator('.day [data-drop="2027-01-06-1"]'))

@@ -233,7 +233,7 @@ textarea { resize: vertical; display: block; }
 .buttons { display: flex; gap: .75rem; }
 .primary, .secondary, .danger { min-height: 3rem; padding: .6rem 1.2rem; border-radius: .5rem; font-weight: 600; text-align: center; }
 .primary { flex: 1; background: var(--fill); color: var(--on-fill); }
-.primary:disabled { opacity: .45; cursor: default; }
+.primary:disabled, .complete:disabled { opacity: .45; cursor: default; }
 .danger { color: var(--red); border: 1.5px solid currentColor; }
 .complete { background: var(--done-bg); color: var(--done-ink); border: 1.5px solid currentColor; }
 .buttons > :is(.complete, .danger) { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .4rem; border-radius: .5rem; font-weight: 600; }

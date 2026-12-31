@@ -15,7 +15,7 @@ import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
 import { monthRange } from './lib/month'
 import { changeFollowing, expand, storedTask, switchMode } from './lib/repeat'
 import {
-  accumulates, changeTask, completion, completed, createTask, deadlineFor, lastStart, missed, place, planned, statusOf,
+  accumulates, advances, changeTask, completion, completed, createTask, deadlineFor, lastStart, missed, place, planned, statusOf,
   type Draft, type PlacedTask, type Slot, type Task,
 } from './lib/tasks'
 import type { Answer } from './lib/google'
@@ -190,6 +190,9 @@ export function App({ answer }: { answer: Answer | null }) {
 
   // Uma concluída muda só o sítio onde ficou feita; o bloco planeado não se perde.
   const move = (task: Task, start: Slot | null, text = movedText(start)) => {
+    // A acumular, voltaria logo ao bloco atual: não se grava nada.
+    if (start && !task.done && advances({ start, halves: task.halves }, now, hour, accumulate))
+      return notify('Não dá para mover para um bloco que já passou')
     if (!start) setList('planned')
     void change(task, task.done && start ? { doneIn: start, chosen: start } : { start, chosen: undefined, ...deadlineFor(task, start) }, text)
   }
@@ -250,7 +253,7 @@ export function App({ answer }: { answer: Answer | null }) {
     // Sem bloco não se vê na agenda: mostra-se a lista onde ficou.
     if (!draft.start) {
       setList('planned')
-      notify('Guardada sem bloco, em «Planeadas»')
+      notify('Guardada sem bloco, na lista «Em aberto»')
     }
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
@@ -267,7 +270,7 @@ export function App({ answer }: { answer: Answer | null }) {
       return
     }
     if (!draft.start) setList('planned')
-    if (await apply([createTask(draft)], draft.start ? 'Tarefa criada' : 'Guardada sem bloco, em «Planeadas»')) void navigator.storage?.persist?.()
+    if (await apply([createTask(draft)], draft.start ? 'Tarefa criada' : 'Guardada sem bloco, na lista «Em aberto»')) void navigator.storage?.persist?.()
   }
 
   const remove = async (task: Task, scope: Scope) => {
@@ -407,6 +410,7 @@ export function App({ answer }: { answer: Answer | null }) {
           copy={('copy' in editing && editing.copy) || null}
           start={'task' in editing ? editing.task.start : editing.start}
           suggestedDay={day >= now ? day : now}
+          passed={(start, halves) => advances({ start, halves }, now, hour, accumulate)}
           onClose={() => setEditing(null)}
           onSave={submit}
           onLeave={leave}
