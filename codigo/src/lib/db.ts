@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { CalendarData } from './calendar'
+import { pack, unpack, type CalendarData, type StoredCalendars } from './calendar'
 import type { Connection } from './github'
 import { isNewer, type Task } from './tasks'
 
@@ -11,7 +11,7 @@ interface SyncSchema extends DBSchema {
   connection: { key: string; value: Connection }
 }
 interface CalendarSchema extends DBSchema {
-  calendars: { key: string; value: CalendarData }
+  calendars: { key: string; value: StoredCalendars }
 }
 
 function lazy<S extends DBSchema>(name: string, create: (db: IDBPDatabase<S>) => void) {
@@ -58,9 +58,12 @@ export const forgetConnection = async () => {
 }
 
 // Os compromissos ficam só neste dispositivo: a sincronização e as cópias não passam por aqui.
-export const loadCalendars = async () => (await calendarDb()).get('calendars', 'google')
+export const loadCalendars = async (): Promise<CalendarData | undefined> => {
+  const stored = await (await calendarDb()).get('calendars', 'google')
+  return stored && unpack(stored)
+}
 export const saveCalendars = async (data: CalendarData) => {
-  await (await calendarDb()).put('calendars', data, 'google')
+  await (await calendarDb()).put('calendars', pack(data), 'google')
 }
 export const forgetCalendars = async () => {
   await (await calendarDb()).delete('calendars', 'google')

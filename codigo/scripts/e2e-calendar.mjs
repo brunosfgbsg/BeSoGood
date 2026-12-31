@@ -23,9 +23,13 @@ const CALENDARS = [
   { id: 'equipa', summary: 'Equipa', accessRole: 'reader', backgroundColor: '#fad165' },
   { id: 'direcao', summary: 'Direção', accessRole: 'freeBusyReader', backgroundColor: '#123abc' },
 ]
+// Como o Google as devolve, com o que alguém mal-intencionado lhes podia juntar
+const NOTES = '<p>Levar as <b>radiografias</b> &amp; o cartão.</p><ul><li>Chegar 10 min antes</li><li>Rua Nova, 12</li></ul>'
+  + 'Ver https://exemplo.pt/consulta?id=1. <a href="https://exemplo.pt/mapa">Mapa</a><br><a href="javascript:window.mau=1">Prémio</a>'
+  + '<img src="https://mau.exemplo/x.png" onerror="window.mau=1"><script>window.mau=1</script><style>*{display:none}</style>'
 const EVENTS = {
   feriados: [all('Ano Novo', '2027-01-01', '2027-01-02')],
-  'eu@exemplo.pt': [at('Dentista', '2026-12-29', '08:00', '08:45'), at('Ginásio', '2026-12-31', '16:00', '17:00'), at('Corrida', '2027-01-02', '10:00', '11:00'),
+  'eu@exemplo.pt': [at('Dentista', '2026-12-29', '08:00', '08:45', { description: NOTES }), at('Ginásio', '2026-12-31', '16:00', '17:00'), at('Corrida', '2027-01-02', '10:00', '11:00'),
     at('Recusado', '2026-12-30', '09:00', '10:00', { attendees: [{ self: true, responseStatus: 'declined' }] })],
   trabalho: [at('Reunião de vendas', '2026-12-28', '09:30', '10:30'), at('Formação', '2026-12-29', '11:00', '16:00'), at('Cliente novo', '2026-12-30', '10:00', '11:00')],
   casa: [at('Jantar em casa', '2026-12-30', '19:30', '21:00'), at('Almoço de família', '2027-01-01', '13:00', '15:00'), at('Cinema', '2027-01-03', '15:00', '17:00')],
@@ -44,6 +48,7 @@ const backup = JSON.stringify({ format: 'besogood', version: 1, tasks: [
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome' })
 const problems = []
+const outside = []
 const COLUMN = { top: 0, right: 84, bottom: 34, left: 0 }
 const SIZES = {
   fechado: [{ width: 466, height: 678 }, COLUMN],
@@ -86,6 +91,7 @@ async function open(colorScheme, size = 'fechado') {
     return route.fulfill({ status: 200 })
   })
   const page = await context.newPage()
+  page.on('request', (r) => r.url().includes('mau.exemplo') && outside.push(r.url()))
   page.setDefaultTimeout(6000)
   page.on('pageerror', (e) => problems.push(e.message))
   page.on('console', (m) => /Content Security Policy/.test(m.text()) && problems.push(m.text()))
@@ -150,7 +156,7 @@ try {
     assert.equal(page.url(), APP)
     const everything = JSON.stringify([await stored(page), await page.evaluate(() => [{ ...localStorage }, { ...sessionStorage }])])
     assert.equal(everything.includes('chave-secreta'), false)
-    assert.deepEqual(Object.keys((await stored(page)).events[0]).sort(), ['calendar', 'end', 'start', 'title'])
+    assert.deepEqual(Object.keys((await stored(page)).events[0]).sort(), ['calendar', 'end', 'note', 'start', 'title'])
 
     // O que se vê
     const cell = (zone) => page.locator(`[data-drop="${zone}"]`)
@@ -182,6 +188,14 @@ try {
     // Um compromisso abre só para ler; por baixo continua a poder escrever-se uma tarefa
     await page.locator('.event', { hasText: 'Dentista' }).click()
     await page.locator('dialog').getByText('08:00 às 08:45').waitFor()
+    // As notas mostram-se como texto e links, sem nada do HTML que traziam
+    const notes = page.locator('.event-notes')
+    assert.equal(await notes.innerText(), 'Levar as radiografias & o cartão.\n• Chegar 10 min antes\n• Rua Nova, 12\nVer https://exemplo.pt/consulta?id=1. Mapa\nPrémio')
+    assert.deepEqual(await notes.locator('a').evaluateAll((all) => all.map((a) => [a.href, a.target, a.rel])),
+      ['https://exemplo.pt/consulta?id=1', 'https://exemplo.pt/mapa'].map((href) => [href, '_blank', 'noopener noreferrer']))
+    assert.equal(await notes.locator(':not(a)').count(), 0)
+    assert.equal(await page.evaluate(() => window.mau), undefined)
+    assert.equal(outside.length, 0, `pediu ${outside}`)
     await shot('compromisso')
     await page.getByRole('button', { name: 'Fechar' }).click()
     await cell('2027-01-02-0').locator('.fill').click()
@@ -195,7 +209,15 @@ try {
     await tab('Semana').waitFor()
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
     await toggle.click()
-    await page.locator('.event', { hasText: 'Dentista' }).waitFor()
+    // As notas ficam guardadas: veem-se sem autorização e sem internet
+    await page.locator('.event', { hasText: 'Dentista' }).click()
+    await page.locator('.event-notes', { hasText: 'radiografias' }).waitFor()
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    // Sem notas, não se mostra nada a mais
+    await page.locator('.event', { hasText: 'Ginásio' }).click()
+    await page.locator('dialog').getByText('16:00 às 17:00').waitFor()
+    assert.equal(await page.locator('.event-notes').count(), 0)
+    await page.getByRole('button', { name: 'Fechar' }).click()
 
     // Desligar um calendário apaga o que estava guardado dele; sem autorização, voltar a ligá-lo pede para atualizar
     await tab('Definições').click()

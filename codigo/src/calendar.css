@@ -31,6 +31,11 @@
 .cal-choice small { display: block; font-size: .8125rem; color: var(--soft); }
 .cal-choice .cal-mark { width: 1.6rem; height: 1.6rem; border-radius: .45rem; font-size: 1rem; }
 .event-details { display: grid; gap: .5rem; padding-bottom: .5rem; }
+.event-details section { padding: .7rem .9rem .8rem; border-radius: 1rem; background: var(--card); box-shadow: var(--top), var(--raise); }
+.event-details h3 { margin: 0 0 .3rem; font-size: .8125rem; font-weight: 600; color: var(--soft); }
+.event-notes { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; -webkit-user-select: text; user-select: text; }
+.event-notes a { color: var(--accent); text-decoration: underline; text-underline-offset: .15em; }
+[data-theme='dark'] .event-notes a { color: #8fb4ff; }
 .event-details .cal-mark { width: 1.3rem; height: 1.3rem; margin-right: .5rem; font-size: .8125rem; vertical-align: -.2rem; }
 
 /* Com pouco espaço, cada tarefa fica numa linha para a semana caber no ecrã. */

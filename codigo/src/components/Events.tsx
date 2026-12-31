@@ -1,5 +1,6 @@
 import { timeIn, timeRange, type Calendar, type Piece } from '../lib/calendar'
 import { longDate, type Day } from '../lib/days'
+import { readNotes } from '../lib/eventNotes'
 import { inkOn, seenColor } from '../lib/googleColors'
 import type { Half } from '../lib/tasks'
 import { Dialog } from './Dialog'
@@ -44,6 +45,15 @@ export const EventDialog = ({ piece, calendar, day, onClose }: OpenEvent & { onC
       <p>{longDate(day)}</p>
       <p>{timeRange(piece)}</p>
       <p><CalendarMark calendar={calendar} />{calendar.name}</p>
+      {piece.event.notes && (
+        <section aria-label="Notas">
+          <h3>Notas</h3>
+          <p className="event-notes">
+            {readNotes(piece.event.notes).map(({ text, href }, i) => (href
+              ? <a key={i} href={href} target="_blank" rel="noopener noreferrer">{text}</a> : text))}
+          </p>
+        </section>
+      )}
       <p className="hint">Só para leitura. Altera-se no Google Calendar.</p>
     </div>
   </Dialog>

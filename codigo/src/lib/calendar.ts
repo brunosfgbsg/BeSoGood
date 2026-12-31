@@ -3,6 +3,27 @@ import type { GoogleCalendar, GoogleEvent } from './google'
 import type { Half } from './tasks'
 
 export interface Calendar extends GoogleCalendar { shown: boolean; letter: string }
+/** Como se grava. */
+export interface StoredCalendars extends Omit<CalendarData, 'events'> {
+  events: (Omit<GoogleEvent, 'notes'> & { note?: number })[]
+  notes?: string[]
+}
+
+/** As datas de um compromisso repetido trazem todas as mesmas notas: guardam-se uma só vez. */
+export function pack({ events, ...data }: CalendarData): StoredCalendars {
+  const known = new Map<string, number>()
+  const packed = events.map(({ notes, ...event }) => {
+    if (!notes) return event
+    if (!known.has(notes)) known.set(notes, known.size)
+    return { ...event, note: known.get(notes)! }
+  })
+  return { ...data, events: packed, notes: [...known.keys()] }
+}
+
+export const unpack = ({ events, notes = [], ...data }: StoredCalendars): CalendarData => ({
+  ...data, events: events.map(({ note, ...event }) => (note === undefined ? event : { ...event, notes: notes[note] })),
+})
+
 /** O que fica guardado neste dispositivo, e só nele: não entra na sincronização nem nas cópias. */
 export interface CalendarData { calendars: Calendar[]; events: GoogleEvent[]; updatedAt: number; from: Day; to: Day }
 

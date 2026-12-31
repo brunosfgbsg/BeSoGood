@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { inkOn, seenColor } from '../src/lib/googleColors'
-import { inHalf, label, piecesOn, timeIn, timeRange } from '../src/lib/calendar'
+import { inHalf, label, pack, piecesOn, unpack, timeIn, timeRange } from '../src/lib/calendar'
 
 beforeAll(() => void vi.stubEnv('TZ', 'Europe/Lisbon'))
 afterAll(() => void vi.unstubAllEnvs())
@@ -13,6 +13,19 @@ const halves = (start: string, end: string, day: string) => {
 }
 
 describe('compromissos', () => {
+  it('as notas repetidas guardam-se uma só vez', () => {
+    const notes = 'Trazer o contrato'
+    const data = {
+      calendars: [], updatedAt: 1, from: '2026-01-01', to: '2027-12-31',
+      events: [{ ...ev('2026-12-30', '2026-12-31'), notes }, ev('2026-12-31', '2027-01-01'), { ...ev('2027-01-06', '2027-01-07'), notes }],
+    }
+    const stored = pack(data)
+    expect(stored.notes).toEqual([notes])
+    expect(unpack(stored)).toEqual(data)
+    // O que já estava guardado pela versão anterior não tem notas
+    const { notes: _, ...old } = pack({ ...data, events: [data.events[1]] })
+    expect(unpack(old).events).toEqual([data.events[1]])
+  })
   it('um curto fica no seu meio dia, com a hora do dispositivo', () => {
     expect(halves('2026-12-30T10:30:00+01:00', '2026-12-30T11:00:00+01:00', '2026-12-30')).toEqual(['09:30'])
     expect(halves('2026-12-30T10:30:00Z', '2026-12-30T11:00:00Z', '2026-12-31')).toBeUndefined()

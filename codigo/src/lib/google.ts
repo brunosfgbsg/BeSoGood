@@ -26,7 +26,11 @@ export class CalendarError extends Error {
 
 export interface GoogleCalendar { id: string; name: string; role: string; primary: boolean; color: string }
 /** O mínimo de um compromisso. `start` e `end` são um dia («2026-12-31»), se durar o dia todo, ou uma hora certa. */
-export interface GoogleEvent { calendar: string; title: string; start: string; end: string }
+export interface GoogleEvent {
+  calendar: string; title: string; start: string; end: string
+  /** Como vêm do Google, talvez com HTML: mostram-se só através de `readNotes`. */
+  notes?: string
+}
 
 let access: { token: string; until: number } | null = null
 export const hasAccess = () => !!access && Date.now() < access.until
@@ -130,7 +134,7 @@ export function keptRange(now: Day = today()): { from: Day; to: Day } {
 }
 
 interface EventEntry {
-  status?: string; summary?: string
+  status?: string; summary?: string; description?: string
   start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }
   attendees?: { self?: boolean; responseStatus?: string }[]
 }
@@ -141,9 +145,9 @@ export async function readEvents(calendar: GoogleCalendar, { from, to }: { from:
     ['timeMin', new Date(`${from}T00:00`).toISOString()], ['timeMax', new Date(`${addDays(to, 1)}T00:00`).toISOString()],
     // O local de trabalho («Casa», «Escritório») não é um compromisso.
     ...['default', 'focusTime', 'outOfOffice', 'fromGmail', 'birthday'].map((type): [string, string] => ['eventTypes', type]),
-    // Dos convidados, só se pergunta se a própria pessoa recusou. Notas, links e nomes nem chegam a ser pedidos.
+    // Dos convidados, só se pergunta se a própria pessoa recusou. Os nomes e os links das reuniões nem chegam a ser pedidos.
     ['maxAttendees', '1'],
-    ['fields', 'items(status,summary,start(date,dateTime),end(date,dateTime),attendees(self,responseStatus)),nextPageToken'],
+    ['fields', 'items(status,summary,description,start(date,dateTime),end(date,dateTime),attendees(self,responseStatus)),nextPageToken'],
   ])
   const mine = calendar.role === 'owner' || calendar.role === 'writer'
   return list.flatMap((e) => {
@@ -151,6 +155,6 @@ export async function readEvents(calendar: GoogleCalendar, { from, to }: { from:
     const end = e.end?.date ?? e.end?.dateTime
     const declined = e.attendees?.some((a) => a.self && a.responseStatus === 'declined')
     if (!start || !end || e.status === 'cancelled' || declined) return []
-    return [{ calendar: calendar.id, title: e.summary?.trim() || (mine ? 'Sem título' : 'Ocupado'), start, end }]
+    return [{ calendar: calendar.id, title: e.summary?.trim() || (mine ? 'Sem título' : 'Ocupado'), start, end, ...(e.description?.trim() && { notes: e.description }) }]
   })
 }
