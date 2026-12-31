@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DayIcon, ListIcon, WeekIcon } from './components/icons'
+import { DayIcon, ListIcon, MonthIcon, WeekIcon } from './components/icons'
 import { DayPage } from './components/DayPage'
+import { MonthPage } from './components/MonthPage'
 import type { ListChoice, ListName } from './components/ListTabs'
 import { EventDialog, type OpenEvent } from './components/Events'
 import { SearchDialog } from './components/SearchDialog'
@@ -11,6 +12,7 @@ import { TasksPage } from './components/TasksPage'
 import { drop, Ghost, movedText, type Move } from './components/Tray'
 import { WeekPage } from './components/WeekPage'
 import { addDays, isDay, startOfWeek, today, type Day } from './lib/days'
+import { monthRange } from './lib/month'
 import { changeFollowing, expand, storedTask } from './lib/repeat'
 import {
   accumulates, changeTask, completion, completed, createTask, missed, place, planned, statusOf,
@@ -49,22 +51,44 @@ const VIEW = 'besogood-vista'
 /** Ao voltar do Google, a app abre onde estava. */
 function placeOf(answer: Answer | null): { view?: View; day?: Day } {
   const place = answer?.ok ? answer.place as { view?: unknown; day?: unknown } | undefined : undefined
-  const view = (['day', 'week', 'tasks'] as const).find((v) => v === place?.view)
+  const view = (['day', 'week', 'month', 'tasks'] as const).find((v) => v === place?.view)
   return { view, day: isDay(place?.day) ? place.day : undefined }
 }
 
-/** A app reabre na semana se foi assim que ficou; de resto, abre no dia. */
+/** A app reabre na semana ou no mês se foi assim que ficou; de resto, abre no dia. */
 function savedView(): View {
   try {
-    return localStorage.getItem(VIEW) === 'week' ? 'week' : 'day'
+    const saved = localStorage.getItem(VIEW)
+    return saved === 'week' || saved === 'month' ? saved : 'day'
   } catch {
     return 'day'
   }
 }
 
+const DAY = 'besogood-dia'
+
+/** Se a página recarregar (numa atualização, por exemplo), continua na data que se estava a ver. Ao abrir a app de novo, é hoje. */
+function savedDay(now: Day): Day | undefined {
+  try {
+    // Só vale no próprio dia: no seguinte, a app volta a abrir em hoje.
+    const [on, saved] = (sessionStorage.getItem(DAY) ?? '').split(' ')
+    return on === now && isDay(saved) ? saved : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function App({ answer }: { answer: Answer | null }) {
   const { now, hour } = useClock()
-  const [day, setDay] = useState(() => placeOf(answer).day ?? now)
+  /** A data que se está a ver: uma só, para o dia, a semana e o mês. */
+  const [day, setDay] = useState(() => placeOf(answer).day ?? savedDay(now) ?? now)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DAY, `${now} ${day}`)
+    } catch {
+      // Sem armazenamento, ao recarregar volta a hoje.
+    }
+  }, [day, now])
   const [chosenView, setView] = useState<View>(() => placeOf(answer).view ?? savedView())
   /** A levar uma tarefa da lista, no telemóvel: mostra-se a semana até ela ser largada. */
   const [lifting, setLifting] = useState(false)
@@ -148,8 +172,9 @@ export function App({ answer }: { answer: Answer | null }) {
   // O que se vê. Para gravar, parte-se sempre da tarefa original, e não de como se mostra.
   const accumulate = !!tasks && accumulates(tasks)
   const monday = startOfWeek(day)
+  const range = view === 'month' ? monthRange(day) : { from: monday, to: addDays(monday, 6) }
   const shown = tasks &&
-    expand(tasks, now, hour, monday, addDays(monday, 6), accumulate).map((task) => place(task, now, hour, accumulate))
+    expand(tasks, now, hour, range.from, range.to, accumulate).map((task) => place(task, now, hour, accumulate))
 
   /** Grava, e deixa anular. O que não existia antes fica apagado ao anular. */
   const apply = async (changed: Task[], message?: string): Promise<boolean> => {
@@ -255,13 +280,13 @@ export function App({ answer }: { answer: Answer | null }) {
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
-  /** Os compromissos só se veem na semana; as tarefas, na vista em que se estiver. */
+  /** Os compromissos veem-se na semana e no mês; as tarefas, na vista em que se estiver. */
   const go = (target: Day, what: 'task' | 'event') => {
     setSearching(false)
     setDay(target)
     if (what === 'event') {
       calendars.show(true)
-      show('week')
+      if (view !== 'month') show('week')
     } else if (view === 'tasks') show('day')
   }
 
@@ -303,6 +328,10 @@ export function App({ answer }: { answer: Answer | null }) {
             onEvent={setEvent}
           />
         )}
+        {view === 'month' && (
+          <MonthPage {...bar} {...actions} tasks={shown} now={now} onAdd={(start) => setEditing({ start })}
+            calendars={calendars} onEvent={setEvent} />
+        )}
       </main>
 
       <Ghost drag={dragging.drag} />
@@ -315,7 +344,10 @@ export function App({ answer }: { answer: Answer | null }) {
         <button aria-current={view === 'week' ? 'page' : undefined} onClick={() => show('week')}>
           <WeekIcon /> Semana
         </button>
-        <button aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
+        <button aria-current={view === 'month' ? 'page' : undefined} onClick={() => show('month')}>
+          <MonthIcon /> Mês
+        </button>
+        <button className="tasks-tab" aria-current={view === 'tasks' ? 'page' : undefined} onClick={() => show('tasks')}>
           <ListIcon /> Tarefas
           {lists.planned.length > 0 && <span className="count">{lists.planned.length}</span>}
         </button>

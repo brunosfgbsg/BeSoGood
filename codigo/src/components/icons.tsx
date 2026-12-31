@@ -17,10 +17,12 @@ export const Calendar = () => <Icon d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.
 /* Separadores: um dia, sete colunas e uma lista. */
 export const DayIcon = () => <Icon d="M7 4.5h10a3 3 0 013 3v9a3 3 0 01-3 3H7a3 3 0 01-3-3v-9a3 3 0 013-3zM4 12h16M8 8.3h5M8 15.8h5" />
 export const WeekIcon = () => <Icon d="M7 4.5h10a3 3 0 013 3v9a3 3 0 01-3 3H7a3 3 0 01-3-3v-9a3 3 0 013-3zM4 9h16M9.3 9v10.5M14.7 9v10.5" />
+export const MonthIcon = () => <Icon d="M7 4.5h10a3 3 0 013 3v9a3 3 0 01-3 3H7a3 3 0 01-3-3v-9a3 3 0 013-3zM4 9h16M4 14.2h16M9.3 9v10.5M14.7 9v10.5" />
 export const ListIcon = () => <Icon d="M3.5 6.5L5 8l3-3.2M3.5 16.5L5 18l3-3.2M12 6.8h8.5M12 16.8h8.5" />
 export const Settings = () => (
   <Icon d="M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8.5 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" />
 )
 export const Search = () => <Icon d="M10.8 4a6.8 6.8 0 100 13.6 6.8 6.8 0 000-13.6zM15.8 15.8l4.4 4.4" />
+export const Flag = () => <Icon d="M6 21V4h12l-3 4.5L18 13H6" />
 export const Clock = () => <Icon d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
 export const Refresh = () => <Icon d="M19.5 12a7.5 7.5 0 11-2.2-5.3L19.5 9M19.5 4v5h-5" />

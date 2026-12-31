@@ -1,4 +1,4 @@
-import { inHalf, piecesOn } from '../lib/calendar'
+import { eventsBetween, inHalf, piecesOn } from '../lib/calendar'
 import { addDays, dayNumber, isWeekend, longDate, shortDate, startOfWeek, weekdayShort, type Day } from '../lib/days'
 import {
   durationLabel, isDoneBlock, endsAfterDeadline, entriesAt, HALF_HOURS, HALF_NAMES,
@@ -7,7 +7,7 @@ import {
 import type { Dragging } from '../lib/useDrag'
 import type { Calendars } from '../lib/useCalendars'
 import { useSwipe } from '../lib/useSwipe'
-import { when } from './CalendarSettings'
+import { CalendarNote } from './CalendarNote'
 import { Events, type OpenEvent } from './Events'
 import { Check, Clock, Next, Plus, Previous } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
@@ -28,8 +28,6 @@ interface Props extends TopBarProps {
 }
 
 const HALVES: Half[] = [0, 1]
-/** Ao fim deste tempo, a semana lembra que os compromissos podem ter mudado. */
-const STALE = 12 * 3600_000
 
 export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, calendars, onEvent, ...bar }: Props) {
   const { day, onDay, onView } = bar
@@ -42,9 +40,9 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
   const { data } = calendars
   const events = calendars.available && calendars.visible && data
   const byId = new Map(events ? events.calendars.map((c) => [c.id, c]) : [])
-  const outside = !!events && (sunday < events.from || monday > events.to)
+  const near = events ? eventsBetween(events.events, monday, sunday) : []
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-    .map((d) => ({ d, pieces: events ? piecesOn(events.events, d) : [] }))
+    .map((d) => ({ d, pieces: piecesOn(near, d) }))
   const allDay = Math.max(1, ...days.map(({ pieces }) => pieces.filter((p) => p.all).length))
 
   const block = ({ task, part }: Entry, position: string, last = part) => {
@@ -91,12 +89,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
         </div>
       </div>
 
-      {events && (outside || calendars.error || Date.now() - events.updatedAt > STALE) && (
-        <button className="cal-note" disabled={calendars.busy} onClick={calendars.refresh}>
-          {outside ? 'Sem compromissos guardados desta semana.' : calendars.error || `Compromissos de ${when(events.updatedAt)}.`}
-          {!outside && <b> {calendars.busy ? 'A atualizar…' : 'Atualizar'}</b>}
-        </button>
-      )}
+      <CalendarNote calendars={calendars} from={monday} to={sunday} period="desta semana" />
 
       <div className="week-area" data-dragging={!!drag || undefined}>
         <div className="grid" data-events={!!events || undefined}
@@ -119,7 +112,7 @@ export function WeekPage({ tasks, choice, now, onOpen, status, onAdd, dragging, 
               && !pieces.some((p) => !p.all)
             return (
               <div key={d} className="wday" role="group" aria-label={longDate(d)}
-                data-today={d === now || undefined} data-weekend={isWeekend(d) || undefined}>
+                data-today={d === now || undefined} data-chosen={d === day || undefined} data-weekend={isWeekend(d) || undefined}>
                 <button className="wday-name" aria-label={`Abrir ${longDate(d)}`}
                   onClick={() => {
                     onDay(d)

@@ -1,5 +1,6 @@
 import { seenColor } from './googleColors'
-import { addDays, startOfWeek, today, type Day } from './days'
+import { addDays, today, type Day } from './days'
+import { addMonths, monthRange } from './month'
 
 /**
  * Google Calendar, só para ler. A app fala diretamente com o Google, sem servidor pelo meio, e não carrega
@@ -123,10 +124,9 @@ export async function readCalendars(): Promise<GoogleCalendar[]> {
     .sort((a, b) => Number(b.primary) - Number(a.primary))
 }
 
-/** As semanas que se guardam: a anterior, a atual e as oito seguintes. */
+/** O que se guarda: doze meses para trás e doze para a frente, em semanas inteiras. */
 export function keptRange(now: Day = today()): { from: Day; to: Day } {
-  const monday = startOfWeek(now)
-  return { from: addDays(monday, -7), to: addDays(monday, 9 * 7 - 1) }
+  return { from: monthRange(addMonths(now, -12)).from, to: monthRange(addMonths(now, 12)).to }
 }
 
 interface EventEntry {

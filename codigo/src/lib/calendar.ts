@@ -46,6 +46,14 @@ export function piecesOn(events: GoogleEvent[], day: Day): Piece[] {
   }).sort((a, b) => Number(b.all) - Number(a.all) || a.from - b.from || a.to - b.to)
 }
 
+/** Só os compromissos que podem tocar nestes dias, para não percorrer dois anos deles a cada dia que se mostra. */
+export function eventsBetween(events: GoogleEvent[], from: Day, to: Day): GoogleEvent[] {
+  // Um dia de folga de cada lado, porque a hora pode vir noutro fuso.
+  const first = addDays(from, -1)
+  const last = addDays(to, 1)
+  return events.filter((e) => e.start.slice(0, 10) <= last && e.end.slice(0, 10) >= first)
+}
+
 const AFTERNOON = 13 * 60
 /** Antes das 13 é manhã. À tarde ficam os que começam depois e os que ainda duram depois das 14. */
 export const inHalf = (piece: Piece, half: Half) =>

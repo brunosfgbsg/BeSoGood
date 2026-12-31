@@ -3,7 +3,7 @@ import type { SyncStatus } from '../lib/useSync'
 import { Calendar, Refresh, Search, Settings } from './icons'
 import { SyncNote } from './SyncNote'
 
-export type View = 'day' | 'week' | 'tasks'
+export type View = 'day' | 'week' | 'month' | 'tasks'
 
 export interface TopBarProps {
   day: Day
@@ -34,11 +34,12 @@ export const PickDay = (props: Pick<TopBarProps, 'day' | 'onDay'>) => (
   </label>
 )
 
-export function TopBar({ view, day, onDay, onView, sync, onSettings, onSearch, refresh }: TopBarProps & { view: 'day' | 'week' }) {
+export function TopBar({ view, day, onDay, onView, sync, onSettings, onSearch, refresh }: TopBarProps & { view: Exclude<View, 'tasks'> }) {
   return (
     <div className="bar">
       <label className="month">
-        {monthYear(day)}
+        {/* No mês, o nome dele já está no título. */}
+        {view === 'month' ? day.slice(0, 4) : monthYear(day)}
         <DayInput day={day} onDay={onDay} />
       </label>
       <SyncNote sync={sync} onSettings={onSettings} />
@@ -46,6 +47,7 @@ export function TopBar({ view, day, onDay, onView, sync, onSettings, onSearch, r
       <div className="segments switch" role="group" aria-label="Vista">
         <button aria-pressed={view === 'day'} onClick={() => onView('day')}>Dia</button>
         <button aria-pressed={view === 'week'} onClick={() => onView('week')}>Semana</button>
+        <button aria-pressed={view === 'month'} onClick={() => onView('month')}>Mês</button>
       </div>
       <Tools sync={sync} onSettings={onSettings} onSearch={onSearch} refresh={refresh} />
     </div>

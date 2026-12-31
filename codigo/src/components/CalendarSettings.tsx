@@ -50,7 +50,7 @@ export function CalendarSettings({ calendars }: { calendars: Calendars }) {
         </>
       ) : (
         <>
-          <p>Vê os teus compromissos na semana, por cima das tarefas. A app só os lê: não pode criar, alterar nem apagar nada.</p>
+          <p>Vê os teus compromissos na semana e no mês, ao pé das tarefas. A app só os lê: não pode criar, alterar nem apagar nada.</p>
           {error && <p className="problem">{error}</p>}
           <button className="primary" disabled={busy} onClick={refresh}>{busy ? 'A ler os calendários…' : 'Ligar ao Google Calendar'}</button>
           <p className="hint">

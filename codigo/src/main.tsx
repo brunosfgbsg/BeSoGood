@@ -10,6 +10,7 @@ import './styles.css'
 import './native.css'
 import './calendar.css'
 import './search.css'
+import './month.css'
 
 // Antes de tudo: a autorização do Google não pode ficar no endereço da página.
 const answer = calendarsAvailable ? takeAnswer() : null

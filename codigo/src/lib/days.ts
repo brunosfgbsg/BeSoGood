@@ -48,6 +48,7 @@ export const weekdayName = (day: Day) => WEEKDAYS[weekday(day)]
 export const weekdayShort = (day: Day) => SHORT[weekday(day)]
 export const dayNumber = (day: Day) => Number(day.slice(8))
 export const monthYear = format({ month: 'long', year: 'numeric' })
+export const monthName = format({ month: 'long' })
 export const longDate = (day: Day) => `${weekdayName(day)}, ${format({ day: 'numeric', month: 'long' })(day)}`
 
 /** «31 dez», com o ano só quando não é o de referência. */

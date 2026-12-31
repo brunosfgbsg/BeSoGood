@@ -311,7 +311,7 @@ dialog.compact { padding: .7rem .9rem .95rem; }
   .cover { padding-bottom: calc(4.7rem + env(safe-area-inset-bottom)); }
 }
 @media (min-width: 760px) {
-  [data-side] .tabs .tab-group button:nth-child(3) { display: none; }
+  [data-side] .tabs .tab-group .tasks-tab { display: none; }
   [data-side] .cover[data-view='tasks'] .tabs button:first-child { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 }
 /* O iOS escreve a hora a branco: nos outros iPhones e no iPad, no modo claro, precisa de fundo escuro. */

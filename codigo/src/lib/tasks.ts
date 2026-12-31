@@ -127,7 +127,7 @@ export function statusOf(task: PlacedTask, day: Day, hour: number): Status {
   return passed(task.start, STARTS) ? 'now' : 'next'
 }
 
-const byUrgency = (a: Task, b: Task) =>
+export const byUrgency = (a: Task, b: Task) =>
   (b.priority ?? 0) - (a.priority ?? 0) ||
   (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999') || a.createdAt - b.createdAt
 

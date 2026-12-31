@@ -2,6 +2,7 @@ node_modules
 dist
 dist-calendario
 dist-pesquisa
+dist-mes
 releases
 *.log
 .wrangler

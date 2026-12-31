@@ -1,4 +1,5 @@
 import { addDays, isDay, weekday, type Day } from './days'
+import { addMonths } from './month'
 import {
   changeTask, createTask, currentSlot, isStarted, type Draft, type PlacedTask, type Repeat, type Slot, type Task,
 } from './tasks'
@@ -25,14 +26,6 @@ const LONGEST = 45
 const daysBetween = (a: Day, b: Day) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 const max = (a: Day, b: Day) => (a > b ? a : b)
 const min = (a: Day, b: Day) => (a < b ? a : b)
-
-/** O mesmo dia, `n` meses depois. A 31, nos meses mais curtos, passa para o último dia. */
-function addMonths(day: Day, n: number): Day {
-  const [y, m, d] = day.split('-').map(Number)
-  const last = new Date(Date.UTC(y, m - 1 + n + 1, 0))
-  last.setUTCDate(Math.min(d, last.getUTCDate()))
-  return last.toISOString().slice(0, 10)
-}
 
 /** Os dias em que a série calha, de `from` a `to`. O primeiro conta sempre, mesmo ao fim de semana. */
 export function datesOf({ every, until }: Repeat, first: Day, from: Day, to: Day): Day[] {
