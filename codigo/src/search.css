@@ -1,0 +1,50 @@
+/* Pesquisa: a janela fica presa em cima, para o teclado do iPhone não a tapar, e só os resultados deslizam. */
+dialog.search { max-width: 34rem; height: 40rem; margin: calc(env(safe-area-inset-top) + .5rem) auto auto; padding: 0; overflow: hidden; }
+dialog.search[open] { display: flex; flex-direction: column; }
+.search-head { flex: none; display: flex; align-items: center; gap: .6rem; padding: .8rem .9rem .7rem; }
+.search-head label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem; height: 2.75rem; padding: 0 .8rem; border-radius: 2rem; background: var(--card); color: var(--soft); box-shadow: var(--top), var(--raise); }
+.search-head label:focus-within { box-shadow: 0 0 0 2px var(--focus), var(--raise); }
+.search-head label svg { flex: none; width: 1.2rem; height: 1.2rem; }
+.search-head input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-size: 1.0625rem; color: var(--ink); -webkit-appearance: none; appearance: none; }
+.search-head input:focus { outline: none; }
+.search-head .text { flex: none; height: 2.75rem; padding: 0 .3rem; }
+[data-theme='dark'] .search-head .text { color: #8fb4ff; }
+.results { flex: 1; min-height: 0; padding: 0 .9rem 1rem; overflow-y: auto; overscroll-behavior: contain; }
+.results h2 { padding: .5rem .3rem .5rem; font-size: 1.0625rem; }
+.results h2 small { margin-left: .2rem; font-size: .875rem; font-weight: 500; color: var(--soft); }
+.results .hint { padding: .9rem .3rem 0; color: var(--soft); }
+.results .empty { padding: .6rem .3rem; }
+.results .task { padding-right: .2rem; }
+.results .note { display: block; font-size: .8125rem; color: var(--soft); overflow-wrap: anywhere; }
+.results .task:is([data-status='late'], [data-status='now'], [data-status='done']) .note { color: inherit; }
+.results section + section { margin-top: .8rem; }
+.found-event { display: flex; align-items: center; min-height: var(--row); padding-left: .75rem; padding-right: .2rem; border-radius: .85rem; background: var(--card); box-shadow: var(--top), var(--raise); }
+.found-event + .found-event { margin-top: .4rem; }
+.found-event .cal-mark { width: 1.5rem; height: 1.5rem; margin-right: .75rem; border-radius: .4rem; font-size: .9375rem; }
+.found-event .small { flex: none; margin-left: .4rem; }
+.go { flex: none; color: var(--soft); }
+.go svg { width: 1.15rem; height: 1.15rem; stroke-width: 2.4; }
+
+@media (max-width: 759px) {
+  [data-side] dialog.search { margin: calc(env(safe-area-inset-top) + .5rem) calc(.15rem + var(--right)) auto calc(.35rem + var(--left)); }
+}
+@media (min-width: 760px) {
+  dialog.search { margin-top: max(9dvh, calc(env(safe-area-inset-top) + 1rem)); max-height: 80dvh; }
+}
+
+/* A lupa, ao lado de «Atualizar». */
+.bar .search-tool + .tool { margin-left: .5rem; }
+[data-side] .tabs .search-tool + .tool { margin-top: .5rem; }
+/* Nos iPhones com a hora em cima, o cabeçalho não tem largura para três botões: a lupa fica ao lado dos separadores. */
+@media (max-width: 759px) {
+  :root:not([data-side], [data-strip]) .bar .search-tool { display: none; }
+  :root:not([data-side], [data-strip]) .tabs { align-items: center; gap: .6rem; }
+  :root:not([data-side], [data-strip]) .tabs .search-tool { display: grid; flex: none; width: 3.5rem; height: 3.5rem; border-radius: 50%; color: var(--ink); background: var(--glass); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); box-shadow: var(--top), var(--float); }
+}
+/* Nos iPhones mais estreitos, o cabeçalho saía do ecrã. */
+@media (max-width: 399px) {
+  .bar .month { font-size: .9375rem; }
+  .bar .sync-note { margin-left: .5rem; font-size: .75rem; }
+}
+/* Com muito pouca altura, a coluna do Duo só tem espaço para os dois botões que já lá estavam. */
+@media (max-height: 440px) { [data-side] .tabs .search-tool { display: none; } }

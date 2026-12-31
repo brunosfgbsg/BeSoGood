@@ -20,10 +20,12 @@ interface Props extends TaskActions, DragProps {
   part?: number
   /** Fora da página de um dia, diz também se já tem bloco, e qual. */
   showStart?: boolean
+  /** Um bocado das notas, na pesquisa. */
+  note?: string
   children?: React.ReactNode
 }
 
-export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, dragged, handle, children }: Props) {
+export function TaskRow({ task, now, part, showStart, note, onOpen, onToggle, status, dragged, handle, children }: Props) {
   const late = !task.done && !!task.deadline && (task.deadline < now || endsAfterDeadline(task))
   return (
     <li className="task" data-status={status(task)} data-priority={task.priority || undefined} data-done={task.done || undefined}
@@ -55,6 +57,7 @@ export function TaskRow({ task, now, part, showStart, onOpen, onToggle, status, 
             </span>
           )}
         </span>
+        {note && <span className="note">{note}</span>}
       </button>
       {children}
     </li>

@@ -9,10 +9,11 @@ interface Props {
   compact?: boolean
   /** Não põe o cursor no primeiro campo ao abrir. */
   calm?: boolean
+  className?: string
   children: React.ReactNode
 }
 
-export function Dialog({ title, onClose, onOutside, compact, calm, children }: Props) {
+export function Dialog({ title, onClose, onOutside, compact, calm, className, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOutside = useRef(false)
   const isOutside = (e: React.MouseEvent) => {
@@ -31,7 +32,7 @@ export function Dialog({ title, onClose, onOutside, compact, calm, children }: P
       ref={ref}
       aria-label={title}
       tabIndex={-1}
-      className={compact ? 'compact' : undefined}
+      className={className ?? (compact ? 'compact' : undefined)}
       onPointerDown={(e) => {
         startedOutside.current = isOutside(e)
       }}

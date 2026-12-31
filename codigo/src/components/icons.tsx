@@ -21,5 +21,6 @@ export const ListIcon = () => <Icon d="M3.5 6.5L5 8l3-3.2M3.5 16.5L5 18l3-3.2M12
 export const Settings = () => (
   <Icon d="M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM8.5 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z" />
 )
+export const Search = () => <Icon d="M10.8 4a6.8 6.8 0 100 13.6 6.8 6.8 0 000-13.6zM15.8 15.8l4.4 4.4" />
 export const Clock = () => <Icon d="M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM12 7.5V12l3 2" />
 export const Refresh = () => <Icon d="M19.5 12a7.5 7.5 0 11-2.2-5.3L19.5 9M19.5 4v5h-5" />

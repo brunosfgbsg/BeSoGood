@@ -24,6 +24,7 @@ CHROME=/caminho/do/chrome node scripts/e2e-duo.mjs      # iPhone Duo, fechado e 
 CHROME=/caminho/do/chrome node scripts/e2e-tasks.mjs    # concluir, apagar, cores e scroll
 CHROME=/caminho/do/chrome node scripts/e2e-repeat.mjs   # tarefas que se repetem
 CHROME=/caminho/do/chrome node scripts/e2e-calendar.mjs # Google Calendar a fingir
+CHROME=/caminho/do/chrome node scripts/e2e-search.mjs   # pesquisa, em todos os tamanhos de ecrã
 ```
 
 ## Nova versão

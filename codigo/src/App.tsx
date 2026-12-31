@@ -3,6 +3,7 @@ import { DayIcon, ListIcon, WeekIcon } from './components/icons'
 import { DayPage } from './components/DayPage'
 import type { ListChoice, ListName } from './components/ListTabs'
 import { EventDialog, type OpenEvent } from './components/Events'
+import { SearchDialog } from './components/SearchDialog'
 import { SettingsDialog } from './components/SettingsDialog'
 import { TaskDialog, type Scope } from './components/TaskDialog'
 import { Tools, type View } from './components/TopBar'
@@ -81,6 +82,7 @@ export function App({ answer }: { answer: Answer | null }) {
   const [editing, setEditing] = useState<Editing | null>(null)
   // Se o Google não deu a autorização, volta às definições, onde está a explicação.
   const [settingsOpen, setSettingsOpen] = useState(answer?.ok === false)
+  const [searching, setSearching] = useState(false)
   const calendars = useCalendars(answer, { view, day })
   const [event, setEvent] = useState<OpenEvent | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -116,6 +118,17 @@ export function App({ answer }: { answer: Answer | null }) {
       notify('Não foi possível atualizar. Tenta outra vez nas Definições.')
     }
   }
+
+  // No Mac: ⌘K abre a pesquisa, se não houver outra janela aberta.
+  useEffect(() => {
+    const press = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      setSearching(true)
+    }
+    addEventListener('keydown', press)
+    return () => removeEventListener('keydown', press)
+  }, [])
 
   // Se a app ficou aberta em «hoje» e o dia mudou, acompanha a mudança.
   const previousNow = useRef(now)
@@ -176,6 +189,12 @@ export function App({ answer }: { answer: Answer | null }) {
     return changeFollowing(tasks, original, { ...draft, start: edits(task, draft).start === undefined ? original.start : draft.start })
   }
 
+  /** Depois de mudar uma tarefa aberta a partir da pesquisa, volta-se à agenda, onde está o «Anular». */
+  const finish = () => {
+    setEditing(null)
+    setSearching(false)
+  }
+
   const submit = async (draft: Draft, scope: Scope, done?: boolean) => {
     if (!editing) return
     if ('task' in editing) {
@@ -186,14 +205,14 @@ export function App({ answer }: { answer: Answer | null }) {
         const first = storedTask([series], `${series.id}@${series.start!.day}`)!
         if (!(await apply([series, changeTask(first, completion(true, now, hour))]))) return
         notify('Tarefa concluída')
-        setEditing(null)
+        finish()
         return
       }
       const saved = scope === 'following'
         ? await apply(following(task, draft), 'Alterada esta e as seguintes')
         : await change(task, { ...edits(task, draft, done), ...(done !== undefined && completion(done, now, hour)) },
           done ? 'Tarefa concluída' : undefined)
-      if (saved) setEditing(null)
+      if (saved) finish()
       return
     }
     if (!(await save([createTask(draft)]))) return
@@ -204,12 +223,12 @@ export function App({ answer }: { answer: Answer | null }) {
     }
     // Pede ao browser que não apague os dados quando faltar espaço.
     void navigator.storage?.persist?.()
-    setEditing(null)
+    finish()
   }
 
   const leave = async (draft: Draft, scope: Scope) => {
     if (!editing) return
-    setEditing(null)
+    finish()
     if ('task' in editing) {
       const { task } = editing
       if (scope === 'following') await apply(following(task, draft), 'Alterada esta e as seguintes')
@@ -221,7 +240,7 @@ export function App({ answer }: { answer: Answer | null }) {
   }
 
   const remove = async (task: Task, scope: Scope) => {
-    setEditing(null)
+    finish()
     if (scope === 'following') await apply(changeFollowing(tasks, storedTask(tasks, task.id)!, null), 'Apagada esta e as seguintes')
     else await change(task, { deleted: true }, 'Tarefa apagada')
   }
@@ -236,12 +255,23 @@ export function App({ answer }: { answer: Answer | null }) {
     status: (task: PlacedTask) => statusOf(task, now, hour),
   }
 
+  /** Os compromissos só se veem na semana; as tarefas, na vista em que se estiver. */
+  const go = (target: Day, what: 'task' | 'event') => {
+    setSearching(false)
+    setDay(target)
+    if (what === 'event') {
+      calendars.show(true)
+      show('week')
+    } else if (view === 'tasks') show('day')
+  }
+
   const bar = {
     day,
     onDay: setDay,
     onView: show,
     sync,
     onSettings: () => setSettingsOpen(true),
+    onSearch: () => setSearching(true),
     refresh: { run: () => void refresh(), busy: refreshing || calendars.busy },
   }
 
@@ -258,7 +288,7 @@ export function App({ answer }: { answer: Answer | null }) {
           dragging={dragging}
           onToday={(task) => void change(task, { start: { day: now, half: 0 } }, 'Passou para hoje')}
         />
-        <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
+        <TasksPage {...actions} dragging={dragging} choice={choice} now={now} sync={sync} onSettings={bar.onSettings} onSearch={bar.onSearch} refresh={bar.refresh} onAdd={() => setEditing({ start: null })} />
         {view === 'week' && (
           <WeekPage
             {...bar}
@@ -291,7 +321,7 @@ export function App({ answer }: { answer: Answer | null }) {
         </button>
         </div>
         {/* Só aparece quando os separadores estão ao lado (iPhone Duo). */}
-        <Tools sync={sync} onSettings={bar.onSettings} refresh={bar.refresh} />
+        <Tools sync={sync} onSettings={bar.onSettings} onSearch={bar.onSearch} refresh={bar.refresh} />
       </nav>
 
       <div className="notices" role="status">
@@ -318,6 +348,20 @@ export function App({ answer }: { answer: Answer | null }) {
         )}
       </div>
 
+      {/* Antes das outras janelas: o que se abre a partir daqui fica por cima. */}
+      {searching && (
+        <SearchDialog
+          {...actions}
+          tasks={tasks}
+          calendars={calendars.available ? calendars.data : null}
+          now={now}
+          hour={hour}
+          accumulate={accumulate}
+          onEvent={setEvent}
+          onGo={go}
+          onClose={() => setSearching(false)}
+        />
+      )}
       {editing && (
         <TaskDialog
           key={'copy' in editing ? 'copia' : 'tarefa'}

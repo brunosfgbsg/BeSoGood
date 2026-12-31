@@ -1,6 +1,6 @@
 import { monthYear, type Day } from '../lib/days'
 import type { SyncStatus } from '../lib/useSync'
-import { Calendar, Refresh, Settings } from './icons'
+import { Calendar, Refresh, Search, Settings } from './icons'
 import { SyncNote } from './SyncNote'
 
 export type View = 'day' | 'week' | 'tasks'
@@ -11,6 +11,7 @@ export interface TopBarProps {
   onView: (view: View) => void
   sync: SyncStatus
   onSettings: () => void
+  onSearch: () => void
   /** Vai buscar o que mudou nas tarefas e nos compromissos. */
   refresh: { run: () => void; busy: boolean }
 }
@@ -33,7 +34,7 @@ export const PickDay = (props: Pick<TopBarProps, 'day' | 'onDay'>) => (
   </label>
 )
 
-export function TopBar({ view, day, onDay, onView, sync, onSettings, refresh }: TopBarProps & { view: 'day' | 'week' }) {
+export function TopBar({ view, day, onDay, onView, sync, onSettings, onSearch, refresh }: TopBarProps & { view: 'day' | 'week' }) {
   return (
     <div className="bar">
       <label className="month">
@@ -46,16 +47,17 @@ export function TopBar({ view, day, onDay, onView, sync, onSettings, refresh }: 
         <button aria-pressed={view === 'day'} onClick={() => onView('day')}>Dia</button>
         <button aria-pressed={view === 'week'} onClick={() => onView('week')}>Semana</button>
       </div>
-      <Tools sync={sync} onSettings={onSettings} refresh={refresh} />
+      <Tools sync={sync} onSettings={onSettings} onSearch={onSearch} refresh={refresh} />
     </div>
   )
 }
 
-/** «Atualizar» e «Definições»: juntos em todas as vistas, no cabeçalho ou ao pé dos separadores. */
-export function Tools({ sync, onSettings, refresh }: Pick<TopBarProps, 'sync' | 'onSettings' | 'refresh'>) {
+/** «Pesquisar», «Atualizar» e «Definições»: juntos em todas as vistas, no cabeçalho ou ao pé dos separadores. */
+export function Tools({ sync, onSettings, onSearch, refresh }: Pick<TopBarProps, 'sync' | 'onSettings' | 'onSearch' | 'refresh'>) {
   const attention = !!sync.error && sync.error.reason !== 'offline'
   return (
     <>
+      <button className="icon tool search-tool" aria-label="Pesquisar" onClick={onSearch}><Search /></button>
       <button className="icon tool refresh" aria-label="Atualizar" data-busy={refresh.busy || undefined}
         disabled={refresh.busy} onClick={refresh.run}>
         <Refresh />
