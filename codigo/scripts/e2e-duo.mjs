@@ -164,6 +164,47 @@ try {
     assert.ok((await page.locator('dialog').boundingBox()).y >= 82)
     await page.getByRole('button', { name: 'Fechar' }).click()
 
+    // Voltar com uma janela aberta: espera enquanto se escreve e corrige depois de ela fechar
+    await page.evaluate(() => {
+      const meta = document.querySelector('meta[name=viewport]')
+      window.seen = []
+      window.original = meta.content
+      window.realHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+      window.watcher = new MutationObserver(() => {
+        window.seen.push(meta.content)
+        Object.defineProperty(window, 'innerHeight', window.realHeight)
+      })
+      window.watcher.observe(meta, { attributes: true })
+      window.shrink = () => Object.defineProperty(window, 'innerHeight', { value: 869, configurable: true })
+    })
+    const seen = () => page.evaluate(() => window.seen.splice(0))
+    const healed82 = (list, name) => {
+      assert.equal(list.length, 2, `${name}: ${JSON.stringify(list)}`)
+      assert.ok(!list[0].includes('viewport-fit') && list[1].includes('viewport-fit'), name)
+    }
+    await tab('Dia').click()
+    await page.locator('.day .block', { hasText: 'Ligar' }).first().click()
+    await page.locator('dialog input[type=text], dialog textarea').first().focus()
+    await page.evaluate(() => { window.shrink(); dispatchEvent(new Event('pageshow')) })
+    await page.waitForTimeout(2500)
+    assert.deepEqual(await seen(), [], 'a escrever, não se mexe na etiqueta')
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    await page.waitForTimeout(2500)
+    healed82(await seen(), 'depois de fechar a janela')
+    // Janela aberta sem se estar a escrever: corrige logo
+    await tab('Definições').click()
+    await page.evaluate(() => { document.activeElement.blur(); window.shrink(); dispatchEvent(new Event('pageshow')) })
+    await page.waitForTimeout(1400)
+    healed82(await seen(), 'com a janela aberta')
+    await page.getByRole('button', { name: 'Fechar' }).click()
+    // O defeito aparece já depois da primeira medida
+    await page.evaluate(() => dispatchEvent(new Event('pageshow')))
+    await page.waitForTimeout(1400)
+    await page.evaluate(() => window.shrink())
+    await page.waitForTimeout(2800)
+    healed82(await seen(), 'defeito tardio')
+    await page.evaluate(() => window.watcher.disconnect())
+
     // Arrastar com o dedo as que estão por planear, no dia e na semana
     const finger = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [{ x: point[0], y: point[1] }] : [] })
     const middle = async (locator) => {
