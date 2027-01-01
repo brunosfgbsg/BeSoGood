@@ -1,7 +1,7 @@
 import { shortDate, type Day } from '../lib/days'
 import { durationLabel, endsAfterDeadline, isDoneBlock, isOverdue, tellingDeadline, type PlacedTask, type Status, type Task } from '../lib/tasks'
 import type { Handle } from '../lib/useDrag'
-import { Check } from './icons'
+import { Tick } from './icons'
 import { PriorityMark, RepeatMark } from './Priority'
 import { SlotMark } from './SlotMark'
 
@@ -37,7 +37,7 @@ export function TaskRow({ task, now, part, showStart, note, onOpen, onToggle, st
         aria-label={`Feita: ${task.title}`}
         onClick={() => onToggle(task)}
       >
-        <span>{task.done && <Check />}</span>
+        <Tick />
       </button>
       <button className="body" onClick={() => onOpen(task)} {...handle}>
         <span className="title"><PriorityMark task={task} />{task.title}</span>

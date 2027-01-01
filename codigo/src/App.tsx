@@ -214,22 +214,30 @@ export function App({ answer }: { answer: Answer | null }) {
     setSearching(false)
   }
 
+  /** Grava uma tarefa que já existia. `done` só vem quando se muda o visto. */
+  const record = (task: PlacedTask, draft: Draft, scope: Scope, done?: boolean) => {
+    const complete = (t: Task) => changeTask(t, completion(t, true, now, hour, accumulate))
+    if (scope === 'following') {
+      const changes = following(task, draft)
+      if (!done) return save(changes)
+      // Mudou a repetição e ficou feita ao mesmo tempo: a feita é só a primeira da nova série.
+      const next = changes.pop()!
+      return save(next.repeat
+        ? [...changes, next, complete(storedTask([next], `${next.id}@${next.start!.day}`)!)]
+        : [...changes, complete(next)])
+    }
+    if (done && draft.repeat && !task.rule) {
+      // Passou a repetir-se e ficou feita ao mesmo tempo: a feita é só a primeira vez.
+      const series = changeTask(storedTask(tasks, task.id)!, edits(task, draft, false))
+      return save([series, complete(storedTask([series], `${series.id}@${series.start!.day}`)!)])
+    }
+    return change(task, { ...(done !== undefined && finished(task, draft, done)), ...edits(task, draft, done) })
+  }
+
   const submit = async (draft: Draft, scope: Scope, done?: boolean) => {
     if (!editing) return
     if ('task' in editing) {
-      const { task } = editing
-      if (done && draft.repeat && !task.rule) {
-        // Passou a repetir-se e ficou feita ao mesmo tempo: a feita é só a primeira vez.
-        const series = changeTask(storedTask(tasks, task.id)!, edits(task, draft, false))
-        const first = storedTask([series], `${series.id}@${series.start!.day}`)!
-        if (!(await save([series, changeTask(first, completion(first, true, now, hour, accumulate))]))) return
-        finish()
-        return
-      }
-      const saved = scope === 'following'
-        ? await save(following(task, draft))
-        : await change(task, { ...(done !== undefined && finished(task, draft, done)), ...edits(task, draft, done) })
-      if (saved) finish()
+      if (await record(editing.task, draft, scope, done)) finish()
       return
     }
     if (!(await save([createTask(draft)]))) return
@@ -240,13 +248,11 @@ export function App({ answer }: { answer: Answer | null }) {
     finish()
   }
 
-  const leave = async (draft: Draft, scope: Scope) => {
+  const leave = async (draft: Draft, scope: Scope, done?: boolean) => {
     if (!editing) return
     finish()
     if ('task' in editing) {
-      const { task } = editing
-      if (scope === 'following') await save(following(task, draft))
-      else await change(task, edits(task, draft))
+      await record(editing.task, draft, scope, done)
       return
     }
     if (!draft.start) setList('planned')

@@ -109,8 +109,6 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .half h2 span { font: 400 .95rem Barlow, sans-serif; color: var(--soft); }
 .task { display: flex; align-items: center; min-height: var(--row); border-bottom: 1px solid var(--rule); }
 .tick { flex: none; width: 2.75rem; height: 2.75rem; margin-left: -.6rem; display: grid; place-items: center; }
-.tick span { width: 1.5rem; height: 1.5rem; border: 2px solid var(--ink); border-radius: .35rem; display: grid; place-items: center; }
-.tick svg { width: 1.35rem; height: 1.35rem; stroke-width: 3; }
 .body { flex: 1; min-width: 0; text-align: left; padding: .5rem 0; }
 .title { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .meta { display: flex; flex-wrap: wrap; gap: 0 .9rem; font-size: .9rem; color: var(--soft); }
@@ -244,10 +242,9 @@ textarea { resize: vertical; display: block; }
 .buttons { display: flex; gap: .75rem; }
 .primary, .secondary, .danger { min-height: 3rem; padding: .6rem 1.2rem; border-radius: .5rem; font-weight: 600; text-align: center; }
 .primary { flex: 1; background: var(--fill); color: var(--on-fill); }
-.primary:disabled, .complete:disabled { opacity: .45; cursor: default; }
+.primary:disabled:disabled { opacity: .45; cursor: default; }
 .danger { color: var(--red); border: 1.5px solid currentColor; }
-.complete { background: var(--done-bg); color: var(--done-ink); border: 1.5px solid currentColor; }
-.buttons > :is(.complete, .danger) { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .4rem; border-radius: .5rem; font-weight: 600; }
+.buttons > .danger { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: .4rem; border-radius: .5rem; font-weight: 600; }
 .secondary { position: relative; display: grid; place-items: center; border: 1.5px solid var(--ink); cursor: pointer; }
 .secondary input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .secondary:focus-within { outline: 3px solid var(--focus); }
@@ -404,7 +401,7 @@ dialog.compact { max-width: 25rem; padding: .5rem .8rem .8rem; }
 .ends { font-size: .875rem; color: var(--soft); }
 .ends[data-late] { color: var(--red); font-weight: 500; }
 .actions > button { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 .8rem; border-radius: .5rem; font-weight: 600; }
-.actions .complete { flex: 1; }
+.actions > .primary { flex: 1; }
 .actions .danger { flex: none; width: 2.9rem; padding: 0; border: 0; }
 
 /* Prioridade: pontos de exclamação e uma barra que engrossa. Concluída, já não precisa de destaque. */

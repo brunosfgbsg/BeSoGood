@@ -75,7 +75,7 @@ html, body, .cover { background: var(--paper); }
 
 /* Ao tocar, tudo cede um pouco. */
 button, .secondary, .month, .chip label { transition: transform .16s cubic-bezier(.3, 1.4, .6, 1), background-color .16s, filter .16s, box-shadow .16s; }
-:is(.icon, .small, .primary, .secondary, .danger, .complete, .block, .priority-button, .month):active { transform: scale(.965); filter: brightness(.95); }
+:is(.icon, .small, .primary, .secondary, .danger, .block, .priority-button, .month):active { transform: scale(.965); filter: brightness(.95); }
 
 /* Cabeçalho */
 .month { display: inline-block; padding: .4rem 0; font-size: 1.0625rem; font-weight: 600; color: var(--accent); text-decoration: none; white-space: nowrap; }
@@ -140,9 +140,11 @@ h1 { font-size: 1.5rem; }
 /* A prioridade é uma cápsula dentro da tarefa, e não uma risca na beira. */
 :is(.task, .block)[data-priority]:not([data-status='done'])::before { content: ''; position: absolute; left: 4px; top: 6px; bottom: 6px; width: var(--bar); border-radius: 4px; background: var(--priority); }
 .tick { margin-left: -.6rem; }
-.tick span { width: 1.5rem; height: 1.5rem; border: 1.5px solid color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 50%; background: var(--card); box-shadow: inset 0 1px 2px #141c3024; }
-.tick[aria-checked='true'] span { border: 0; color: #fff; background: linear-gradient(#4cc26b, #2b9148); box-shadow: inset 0 1px 0 #ffffff66, 0 1px 3px #0003; }
-.tick svg { width: 1rem; height: 1rem; stroke-width: 3.4; }
+.tick svg { width: 1.75rem; height: 1.75rem; stroke-width: 1.5; color: color-mix(in srgb, var(--ink) 60%, transparent); fill: var(--card); transition: fill .16s, color .16s; }
+.tick[aria-checked='true'] svg { color: #23833f; fill: #35a853; }
+[data-theme='dark'] .tick[aria-checked='true'] svg { color: #6fdc8c; fill: #3dbb61; }
+.line .tick { margin: 0 -.3rem 0 -.5rem; }
+.task-title[data-done] { text-decoration: line-through; color: var(--done-ink); }
 .small { padding: .45rem .85rem; border: 0; border-radius: 2rem; font-size: .875rem; font-weight: 600; background: linear-gradient(var(--card), var(--row-bg)); box-shadow: var(--top), var(--raise); }
 .add { gap: .55rem; padding: 0 .3rem; min-height: 2.9rem; border: 0; font-size: .9375rem; font-weight: 500; color: var(--accent); }
 [data-theme='dark'] .add { color: #8fb4ff; }
@@ -220,9 +222,8 @@ dialog::backdrop { background: #0f172a66; -webkit-backdrop-filter: blur(6px) sat
 .hint { font-size: .8125rem; }
 .credits { border: 0; font-size: .75rem; }
 
-.primary, .secondary, .danger, .complete { border: 0 !important; border-radius: 2rem !important; font-size: 1rem; }
+.primary, .secondary, .danger { border: 0 !important; border-radius: 2rem !important; font-size: 1rem; }
 .primary { color: #fff; background: linear-gradient(var(--accent-top), var(--accent)); box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 .5px #0000002e, 0 1px 2px #0003, 0 4px 12px color-mix(in srgb, var(--accent) 38%, transparent); }
-.complete { color: #fff; background: linear-gradient(#2f9449, #1f7037); box-shadow: inset 0 1px 0 #ffffff4d, inset 0 0 0 .5px #0000002e, 0 1px 2px #0003, 0 4px 12px #2379403d; }
 .secondary, .actions .danger, .actions .quiet-icon { background: linear-gradient(var(--card), var(--row-bg)); box-shadow: var(--top), var(--raise); }
 .group .secondary { background: linear-gradient(var(--card), var(--tint)); font-size: .9375rem; }
 .actions .danger, .actions .quiet-icon { width: 2.75rem; border-radius: 50%; }
@@ -282,7 +283,7 @@ dialog.compact { padding: .7rem .9rem .95rem; }
 @media (hover: hover) {
   .icon:hover, .week button:not([aria-current]):hover { background: var(--tint); }
   .add:hover, .body:hover .title, .wday-name:hover { text-decoration: none; }
-  :is(.primary, .complete, .secondary, .small, .block):hover { filter: brightness(1.04); }
+  :is(.primary, .secondary, .small, .block):hover { filter: brightness(1.04); }
 }
 
 /* iPhone Duo */

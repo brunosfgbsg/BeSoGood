@@ -146,7 +146,6 @@ try {
   await page.getByText('Esse bloco já passou.').waitFor()
   if (shots) await page.screenshot({ path: `${shots}/w-recusada-janela.png` })
   assert.ok(await page.getByRole('button', { name: 'Guardar' }).isDisabled())
-  assert.ok(await page.getByRole('button', { name: 'Concluir' }).isDisabled())
   await page.mouse.click(5, 5)
   await page.getByText('Esse bloco já passou.').waitFor()
   await page.getByRole('button', { name: 'Fechar' }).click()

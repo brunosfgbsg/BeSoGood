@@ -7,6 +7,8 @@ const Icon = ({ d }: { d: string }) => (
 export const Previous = () => <Icon d="M15 5l-7 7 7 7" />
 export const Next = () => <Icon d="M9 5l7 7-7 7" />
 export const Check = () => <Icon d="M5 12.5l4.5 4.5L19 7.5" />
+/** O visto das tarefas: só o contorno por concluir, cheio quando concluída. */
+export const Tick = () => <Icon d="M3 12.8l3-3 3.6 3.6L18 5l3 3L9.6 19.4z" />
 export const Plus = () => <Icon d="M12 5v14M5 12h14" />
 export const Minus = () => <Icon d="M5 12h14" />
 export const Trash = () => <Icon d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
