@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { keepFullHeight } from './lib/fullHeight'
+import { watchKeyboard } from './lib/keyboard'
 import { calendarsAvailable, takeAnswer } from './lib/google'
 import { lockUselessScroll } from './lib/scrollLock'
 import { watchSideBar } from './lib/sideBar'
@@ -20,6 +21,7 @@ startTheme()
 
 watchSideBar()
 keepFullHeight()
+watchKeyboard()
 lockUselessScroll()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

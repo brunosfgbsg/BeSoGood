@@ -196,7 +196,17 @@ h1 { font-size: 1.7rem; line-height: 1.1; }
 .toast button { padding: .6rem .8rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
 
 /* Janelas */
-dialog { width: calc(100% - 1rem); max-width: 32rem; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem); margin: auto auto max(.5rem, env(safe-area-inset-bottom)); padding: .75rem 1.1rem 1.1rem; border: 1px solid var(--edge); border-radius: 1rem; box-shadow: 0 12px 48px #0009; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: none; }
+dialog { width: calc(100% - 1rem); max-width: 32rem; max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2rem); inset-block: env(safe-area-inset-top) env(safe-area-inset-bottom); margin: auto; padding: .75rem 1.1rem 1.1rem; border: 1px solid var(--edge); border-radius: 1rem; box-shadow: 0 12px 48px #0009; background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: none; }
+/* Com o teclado aberto, a janela fica centrada na parte que se vê (ver lib/keyboard.ts) e, se não couber, desliza. */
+:root[data-keyboard] dialog[open] {
+  --from: max(var(--view-top), env(safe-area-inset-top));
+  --to: calc(var(--view-top) + var(--view-height));
+  inset-block: var(--from) calc(100% - var(--to));
+  margin-block: auto;
+  max-height: calc(var(--to) - var(--from) - 1rem);
+}
+/* Deitado, sobra pouca altura: o cabeçalho deixa de ficar preso e dá lugar ao campo. */
+:root[data-keyboard] .sheet-head { position: static; }
 dialog::backdrop { background: #0c1f1cb3; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 /* No modo escuro, a janela é mais clara do que a página, para sobressair. */
 [data-theme='dark'] dialog { --paper: #2a3834; --field: #18211f; --tint: #384944; --rule: #475852; --border: #8a9e98; --soft: #b2c0bc; --edge: #78908a; }
@@ -210,7 +220,8 @@ fieldset { border: 0; padding: 0; display: grid; gap: .6rem; }
 .field, legend, .row > :first-child { font-weight: 500; }
 legend { padding: 0; margin-bottom: .35rem; }
 .field { display: grid; gap: .35rem; }
-.field input, textarea, input[type='date'] { width: 100%; min-height: 2.9rem; padding: .55rem .7rem; border: 1.5px solid var(--border); border-radius: .5rem; background: var(--field); font-weight: 400; -webkit-appearance: none; appearance: none; }
+/* Com letra abaixo de 16 pontos, o iOS amplia a página ao escrever. */
+.field input, textarea, input[type='date'] { font-size: 1rem; width: 100%; min-height: 2.9rem; padding: .55rem .7rem; border: 1.5px solid var(--border); border-radius: .5rem; background: var(--field); font-weight: 400; -webkit-appearance: none; appearance: none; }
 textarea { resize: vertical; display: block; }
 .when { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .6rem; }
 .segments { display: flex; border: 1.5px solid var(--ink); border-radius: .5rem; overflow: hidden; }
@@ -277,7 +288,7 @@ textarea { resize: vertical; display: block; }
   .week-page .tray { display: block; }
   .tabs { display: none; }
   .notices { bottom: 2rem; }
-  dialog { margin: auto; border-radius: 1rem; }
+  dialog { border-radius: 1rem; }
 }
 @media (hover: hover) {
   .fill svg { opacity: 0; }
@@ -320,7 +331,7 @@ textarea { resize: vertical; display: block; }
 @media (max-width: 759px) {
   [data-side='right'] .page { padding-right: .6rem; }
   [data-side='left'] .page { padding-left: .6rem; }
-  [data-side] dialog { width: calc(100% - var(--left) - var(--right) - .5rem); margin: auto calc(.15rem + var(--right)) max(.5rem, var(--bottom)) calc(.35rem + var(--left)); }
+  [data-side] dialog { width: calc(100% - var(--left) - var(--right) - .5rem); margin: auto calc(.15rem + var(--right)) auto calc(.35rem + var(--left)); }
   /* A semana inteira cabe na altura do ecrã. */
   [data-side] .week-page { display: flex; flex-direction: column; padding-bottom: var(--bottom); }
   [data-side] .week-area, [data-side] .grid:not([data-cols]) { flex: 1; display: flex; flex-direction: column; }
@@ -389,7 +400,7 @@ dialog.compact { max-width: 25rem; padding: .5rem .8rem .8rem; }
 .compact .segments { overflow: hidden; }
 .compact .segments span { padding: 0 .3rem; line-height: 2.5rem; }
 .compact .segments label + label { border-left: 1px solid var(--border); }
-.compact textarea { min-height: 2.6rem; max-height: 8rem; padding: .55rem .6rem; border: 1px solid var(--border); font-size: .95rem; resize: none; field-sizing: content; }
+.compact textarea { min-height: 2.6rem; max-height: 8rem; padding: .55rem .6rem; border: 1px solid var(--border); font-size: 1rem; resize: none; field-sizing: content; }
 .ends { font-size: .875rem; color: var(--soft); }
 .ends[data-late] { color: var(--red); font-weight: 500; }
 .actions > button { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.75rem; padding: 0 .8rem; border-radius: .5rem; font-weight: 600; }

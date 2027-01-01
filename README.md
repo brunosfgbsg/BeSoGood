@@ -27,6 +27,7 @@ CHROME=/caminho/do/chrome node scripts/e2e-calendar.mjs # Google Calendar a fing
 CHROME=/caminho/do/chrome node scripts/e2e-search.mjs   # pesquisa, em todos os tamanhos de ecrã
 CHROME=/caminho/do/chrome node scripts/e2e-month.mjs    # vista do mês e a mesma data em todas as vistas
 CHROME=/caminho/do/chrome node scripts/e2e-positions.mjs # botões no mesmo sítio em todas as vistas e ecrãs
+CHROME=/caminho/do/chrome node scripts/e2e-keyboard.mjs # janelas à vista com o teclado aberto, em todos os ecrãs
 ```
 
 ## Nova versão
